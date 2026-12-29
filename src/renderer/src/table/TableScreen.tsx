@@ -13,8 +13,7 @@ interface TableScreenProps {
   readonly onExit: () => void;
 }
 
-const ZOOM_STEP = 1.25;
-const DEFAULT_OUTLINE_CELLS = 5;
+const DEFAULT_OUTLINE_CELLS = 1;
 
 export function TableScreen({ t, onExit }: TableScreenProps): ReactElement {
   const library = useMapLibrary();
@@ -26,7 +25,8 @@ export function TableScreen({ t, onExit }: TableScreenProps): ReactElement {
   const activeId = active?.id;
   useEffect(() => {
     // Keyed by id: a grid edit replaces the map object but must not reset the camera.
-    if (view && active) view.showMap(active);
+    if (active) view?.showMap(active);
+    else view?.clear();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, activeId]);
 
@@ -70,12 +70,6 @@ export function TableScreen({ t, onExit }: TableScreenProps): ReactElement {
         >
           {t('tool.pan')}
         </button>
-        <button type="button" disabled={!active} onClick={() => view?.zoom(ZOOM_STEP)}>
-          {t('tool.zoomIn')}
-        </button>
-        <button type="button" disabled={!active} onClick={() => view?.zoom(1 / ZOOM_STEP)}>
-          {t('tool.zoomOut')}
-        </button>
         <button type="button" disabled={!active} onClick={() => view?.fit()}>
           {t('tool.fit')}
         </button>
@@ -99,6 +93,7 @@ export function TableScreen({ t, onExit }: TableScreenProps): ReactElement {
           activeId={activeId}
           importState={library.importState}
           onSelect={library.select}
+          onDelete={(id) => void library.remove(id)}
           onImport={() => void library.importWith(window.maptool.pickAndImportMap)}
           onCancelImport={() => void window.maptool.cancelMapImport()}
         />

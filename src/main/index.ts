@@ -6,7 +6,7 @@ import { IpcChannel, type Bootstrap } from '@shared/ipc';
 import { MAP_EXTENSIONS, MapIdSchema, type ImportResult, type MapInfo } from '@shared/maps';
 import { SettingsSchema } from '@shared/settings';
 import { createMapImporter } from './map-importer';
-import { listMaps, removePartialImports, saveGrid } from './map-library';
+import { deleteMap, listMaps, removePartialImports, saveGrid } from './map-library';
 import { registerMapScheme, serveMaps } from './map-protocol';
 import { loadSettings, saveSettings } from './settings-store';
 import { createMainWindow } from './window';
@@ -48,6 +48,9 @@ function registerMapsIpc(library: string): void {
   });
   ipcMain.handle(IpcChannel.SaveGrid, (_event, id: unknown, grid: unknown): void => {
     saveGrid(library, MapIdSchema.parse(id), GridSchema.parse(grid));
+  });
+  ipcMain.handle(IpcChannel.DeleteMap, async (_event, id: unknown): Promise<void> => {
+    await deleteMap(library, MapIdSchema.parse(id));
   });
 }
 

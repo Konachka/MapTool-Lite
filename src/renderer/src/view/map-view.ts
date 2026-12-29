@@ -92,6 +92,12 @@ export class MapView {
     this.#app.destroy({ removeView: true }, { children: true });
   }
 
+  clear(): void {
+    this.#scene?.tiles.destroy();
+    this.#scene = undefined;
+    this.#invalidate();
+  }
+
   showMap(map: MapInfo): void {
     this.#scene?.tiles.destroy();
     const tiles = new TileLayer(map, () => {

@@ -1,3 +1,4 @@
+import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import sharp from 'sharp';
@@ -44,7 +45,7 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await page.getByText('Создать игру').click();
     await expect(page.getByText('Перетащите сюда карту')).toBeVisible();
     await page.getByRole('button', { name: 'Добавить карту' }).click();
-    await expect(page.getByRole('button', { name: /Подземелье/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Подземелье 5000 × 3000' })).toBeVisible();
 
     const canvas = canvasOf(page);
     await expect(canvas).toHaveAttribute('data-pending', '0');
@@ -77,9 +78,9 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     ];
     await page.mouse.move(...toScreen(530, 530));
     await page.mouse.down();
-    await page.mouse.move(...toScreen(2030, 2030), { steps: 5 });
+    await page.mouse.move(...toScreen(830, 830), { steps: 5 });
     await page.mouse.up();
-    // 1500 px outlined with the default of 5 cells per side.
+    // One outlined cell of 300 px sets the size of every cell.
     const size = page.getByLabel('Размер клетки, px');
     await expect.poll(async () => Math.abs(Number(await size.inputValue()) - 300)).toBeLessThan(5);
 
@@ -96,6 +97,15 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await expect(reopened.getByLabel('Размер клетки, px')).toHaveValue('100');
     await expect(reopened.getByLabel('Сдвиг по вертикали, px')).toHaveValue('30');
     await expect(canvasOf(reopened)).toHaveAttribute('data-pending', '0');
+    await reopened.getByRole('button', { name: 'Удалить карту «Подземелье»' }).click();
+    await reopened.getByRole('button', { name: 'Отмена' }).click();
+    await reopened.getByRole('button', { name: 'Удалить карту «Подземелье»' }).click();
+    await reopened.screenshot({ path: 'test-results/map-delete.png' });
+    await reopened.getByRole('button', { name: 'Удалить', exact: true }).click();
+    await expect(reopened.getByText('Перетащите сюда карту')).toBeVisible();
+    await expect(reopened.getByLabel('Размер клетки, px')).toBeHidden();
+    await reopened.screenshot({ path: 'test-results/map-deleted.png' });
+    expect(await readdir(join(userData, 'maps'))).toEqual([]);
     await test.step('second run closes', () => second.close());
   });
 });

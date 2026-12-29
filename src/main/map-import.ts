@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
-import { copyFile, mkdtemp, readdir, rename, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { setTimeout as delay } from 'node:timers/promises';
 import sharp, { type Metadata } from 'sharp';
 import { DEFAULT_GRID } from '@shared/grid';
 import type { Size } from '@shared/geometry';
@@ -18,6 +17,7 @@ import {
 import { baseLevelOf, levelTileCount, maxLevelOf, TILE_SIZE } from '@shared/tiles';
 import { FileErrorCode, hasErrorCode } from './errors';
 import { writeJsonFile } from './json-file';
+import { renameWhenReleased } from './rename';
 import { MAP_INFO_FILE, PARTIAL_PREFIX, readMap } from './map-library';
 
 export class MapImportError extends Error {
@@ -36,8 +36,6 @@ const PNG_FORMAT = 'png';
 const NORMAL_ORIENTATION = 1;
 const TILE_WEBP = { quality: 85, effort: 2 } as const;
 const THUMBNAIL_SIZE = 256;
-const HELD_FILE_CODES = ['EPERM', 'EACCES', 'EBUSY'] as const;
-const RENAME_RETRY_MS = 250;
 const PROGRESS_INTERVAL_MS = 250;
 const READ_OPTIONS = { limitInputPixels: MAX_MAP_SIDE ** 2, sequentialRead: true } as const;
 
@@ -96,18 +94,6 @@ function watchTiles(
   return () => {
     clearInterval(timer);
   };
-}
-
-/** Antivirus software on Windows briefly holds freshly written files, which blocks the rename. */
-async function renameWhenReleased(from: string, to: string, attemptsLeft = 20): Promise<void> {
-  try {
-    await rename(from, to);
-  } catch (error) {
-    const held = HELD_FILE_CODES.some((code) => hasErrorCode(error, code));
-    if (!held || !attemptsLeft) throw error;
-    await delay(RENAME_RETRY_MS);
-    await renameWhenReleased(from, to, attemptsLeft - 1);
-  }
 }
 
 /**

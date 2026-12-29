@@ -11,6 +11,7 @@ export interface MapLibraryModel {
   readonly error: MessageKey | undefined;
   readonly select: (id: string) => void;
   readonly importWith: (start: () => Promise<ImportResult>) => Promise<void>;
+  readonly remove: (id: string) => Promise<void>;
   readonly changeGrid: (id: string, grid: Grid) => Promise<void>;
 }
 
@@ -29,7 +30,6 @@ export function useMapLibrary(): MapLibraryModel {
         const loaded = await window.maptool.listMaps();
         if (!current) return;
         setMaps(loaded);
-        setActiveId((id) => id ?? loaded[0]?.id);
       } catch (cause) {
         console.error('Listing maps failed', cause);
         if (current) setError('maps.listFailed');
@@ -74,13 +74,26 @@ export function useMapLibrary(): MapLibraryModel {
     }
   }, []);
 
+  const remove = useCallback(async (id: string): Promise<void> => {
+    try {
+      await window.maptool.deleteMap(id);
+      setMaps((known) => known.filter((map) => map.id !== id));
+      setError(undefined);
+    } catch (cause) {
+      console.error('Deleting the map failed', cause);
+      setError('maps.deleteFailed');
+    }
+  }, []);
+
   return {
     maps,
-    active: maps.find(({ id }) => id === activeId),
+    // The first map takes over when the chosen one has been deleted.
+    active: maps.find(({ id }) => id === activeId) ?? maps[0],
     importState,
     error,
     select: setActiveId,
     importWith,
+    remove,
     changeGrid,
   };
 }

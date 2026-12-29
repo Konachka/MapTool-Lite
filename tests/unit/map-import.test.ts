@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { TILES_DIRECTORY } from '@shared/maps';
 import { levelTileCount, maxLevelOf } from '@shared/tiles';
 import { importMap, MapImportError } from '../../src/main/map-import';
-import { listMaps, removePartialImports, saveGrid } from '../../src/main/map-library';
+import { deleteMap, listMaps, removePartialImports, saveGrid } from '../../src/main/map-library';
 
 const RED = { r: 255, g: 0, b: 0 };
 const BLUE = { r: 0, g: 0, b: 255 };
@@ -98,6 +98,17 @@ describe('map import', () => {
     await truncate(source, 100_000);
     await expect(importMap(source, library)).rejects.toMatchObject({ reason: 'unreadable' });
     expect(await readdir(library)).toEqual([]);
+  });
+
+  test('a deleted map disappears completely and can be imported again', async () => {
+    const source = join(directory, 'map.png');
+    await image(1300, 700).png().toFile(source);
+    const map = await importMap(source, library);
+    saveGrid(library, map.id, { ...map.grid, size: 42 });
+    await deleteMap(library, map.id);
+    expect(await readdir(library)).toEqual([]);
+    expect(await readdir(directory)).toContain('map.png');
+    expect((await importMap(source, library)).grid).toEqual(map.grid);
   });
 
   test('damaged and unfinished maps do not hide the good ones', async () => {

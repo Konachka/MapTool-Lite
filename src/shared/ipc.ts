@@ -11,6 +11,7 @@ export const IpcChannel = {
   CancelMapImport: 'maps:cancel-import',
   MapImportProgress: 'maps:import-progress',
   SaveGrid: 'maps:save-grid',
+  DeleteMap: 'maps:delete',
 } as const;
 
 export interface Bootstrap {
@@ -29,4 +30,5 @@ export interface MaptoolApi {
   /** `listener` receives a fraction from 0 to 1. Returns the function that unsubscribes. */
   readonly onMapImportProgress: (listener: (fraction: number) => void) => () => void;
   readonly saveGrid: (mapId: string, grid: Grid) => Promise<void>;
+  readonly deleteMap: (mapId: string) => Promise<void>;
 }

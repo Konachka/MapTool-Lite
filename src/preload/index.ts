@@ -31,6 +31,9 @@ const api: MaptoolApi = {
   saveGrid: async (mapId, grid) => {
     await ipcRenderer.invoke(IpcChannel.SaveGrid, mapId, grid);
   },
+  deleteMap: async (mapId) => {
+    await ipcRenderer.invoke(IpcChannel.DeleteMap, mapId);
+  },
 };
 
 contextBridge.exposeInMainWorld('maptool', api);
