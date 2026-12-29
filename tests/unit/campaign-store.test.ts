@@ -102,6 +102,15 @@ describe('campaign on disk', () => {
     again.store.close();
   });
 
+  test('two copies of the application cannot open one campaign', () => {
+    const store = CampaignStore.create(path, tavern());
+    expect(() => CampaignStore.open(path)).toThrow(
+      expect.objectContaining({ reason: 'busy' }) as CampaignStoreError, // asymmetric matchers are typed loosely
+    );
+    store.close();
+    CampaignStore.open(path).store.close();
+  });
+
   test('explains what is wrong with a file it cannot open', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await writeFile(path, 'это не база данных, а просто какой-то текст');

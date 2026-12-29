@@ -20,6 +20,7 @@ import { SessionHost, type Connection } from '../../src/main/session/session-hos
 import { MASTER, play, tavern, testEnvironment } from './game-fixtures';
 
 const IMAGE_ID = 'c'.repeat(64);
+const CODE = '123456';
 
 describe('a game over the network', () => {
   let directory = '';
@@ -36,7 +37,7 @@ describe('a game over the network', () => {
     state: GameState | undefined;
   }
 
-  const joinAs = (name: string, code = server.code): Player => {
+  const joinAs = (name: string, code = CODE): Player => {
     const statuses: ClientStatus[] = [];
     const player: { state: GameState | undefined } = { state: undefined };
     const client = new NetworkClient({
@@ -74,10 +75,11 @@ describe('a game over the network', () => {
 
   const lastStatus = ({ statuses }: Player): ClientStatus | undefined => statuses.at(-1);
 
-  const listen = (port: number): Promise<NetworkServer> =>
+  const listen = (port: number, code = CODE): Promise<NetworkServer> =>
     startNetworkServer({
       host,
       port,
+      code,
       assetsDirectory: directory,
       readMap: (id) => readMap(join(directory, 'maps'), id),
       saveImage,
@@ -157,9 +159,9 @@ describe('a game over the network', () => {
     server = await listen(0);
   });
 
-  test('gives up when the host has started a new game with another code', async () => {
+  test('finds the way back after the Master restarts the application', async () => {
     const vera = joinAs('Вера');
-    const id = await letIn('Вера');
+    await letIn('Вера');
     await vi.waitFor(() => {
       expect(lastStatus(vera)?.status).toBe('connected');
     });
@@ -168,7 +170,6 @@ describe('a game over the network', () => {
     await vi.waitFor(() => {
       expect(lastStatus(vera)?.status).toBe('reconnecting');
     });
-    expect(host.state.players[id]?.online).toBe(false);
     host = new SessionHost({
       state: play(host.state, MASTER, {
         type: 'token.move',
@@ -179,10 +180,10 @@ describe('a game over the network', () => {
       masterName: 'Мастер',
     });
     server = await listen(port);
-    // The code of the new server differs, so the old one must be refused rather than retried.
     await vi.waitFor(
       () => {
-        expect(lastStatus(vera)).toEqual({ status: 'failed', reason: 'wrongCode' });
+        expect(lastStatus(vera)?.status).toBe('connected');
+        expect(vera.state?.tokens['goblin']?.x).toBe(77);
       },
       { timeout: 5000 },
     );

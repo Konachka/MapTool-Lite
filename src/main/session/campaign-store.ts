@@ -5,7 +5,8 @@ import { CAMPAIGN_KEY, GameStateSchema, type GameState } from '@shared/game/stat
 
 export const CAMPAIGN_FORMAT = 1;
 
-export type CampaignProblem = 'newerVersion' | 'damaged';
+export const CAMPAIGN_PROBLEMS = ['newerVersion', 'damaged', 'busy'] as const;
+export type CampaignProblem = (typeof CAMPAIGN_PROBLEMS)[number];
 export class CampaignStoreError extends Error {
   override readonly name = 'CampaignStoreError';
 
@@ -69,6 +70,15 @@ const summaryOf = (state: GameState, updatedAt: number): CampaignSummary => {
   return { name: campaign?.name ?? '', updatedAt, mapId: scene?.mapId ?? null };
 };
 
+const SQLITE_BUSY = 5;
+
+/** Says why a campaign file did not open. */
+export const problemOf = (error: unknown): CampaignProblem => {
+  if (error instanceof CampaignStoreError) return error.reason;
+  const isBusy = error instanceof Error && 'errcode' in error && error.errcode === SQLITE_BUSY;
+  return isBusy ? 'busy' : 'damaged';
+};
+
 const readMeta = (database: DatabaseSync, key: string): string | undefined => {
   const row = database.prepare('SELECT value FROM meta WHERE key = ?').get(key);
   return row ? MetaRow.parse(row).value : undefined;
@@ -98,8 +108,16 @@ export class CampaignStore {
 
   private constructor(path: string) {
     this.#database = new DatabaseSync(path);
-    this.#database.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
-    this.#database.exec(SCHEMA);
+    try {
+      // Exclusive: a second copy of the application must not write into the same campaign.
+      this.#database.exec(
+        'PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;',
+      );
+      this.#database.exec(SCHEMA);
+    } catch (error) {
+      this.#database.close();
+      throw error;
+    }
   }
 
   static create(path: string, state: GameState): CampaignStore {
@@ -133,7 +151,7 @@ export class CampaignStore {
     try {
       return new CampaignStore(path);
     } catch (error) {
-      throw new CampaignStoreError('damaged', { cause: error });
+      throw new CampaignStoreError(problemOf(error), { cause: error });
     }
   }
 

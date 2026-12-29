@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
@@ -14,6 +13,8 @@ import type { Connection, SessionHost } from './session-host';
 export interface NetworkServerOptions {
   readonly host: SessionHost;
   readonly port: number;
+  /** What players type to get in. */
+  readonly code: string;
   /** Folder that holds `maps/` and `images/`. */
   readonly assetsDirectory: string;
   readonly readMap: (id: string) => Promise<MapInfo | undefined>;
@@ -22,7 +23,6 @@ export interface NetworkServerOptions {
 
 export interface NetworkServer {
   readonly port: number;
-  readonly code: string;
   readonly close: () => Promise<void>;
 }
 
@@ -45,7 +45,6 @@ const HELLO_TIMEOUT_MS = 10_000;
 /** Makes guessing the six-digit code hopeless without bothering someone who mistyped it. */
 const WRONG_CODE_DELAY_MS = 1000;
 const HEARTBEAT_MS = 10_000;
-const CODE_RANGE = { min: 100_000, max: 1_000_000 } as const;
 
 const tokenOf = ({ headers }: IncomingMessage): string => {
   const token = headers[ASSET_TOKEN_HEADER];
@@ -91,8 +90,7 @@ async function readBody(request: IncomingMessage, limit: number): Promise<Buffer
 
 /** Opens a game to the network: one port serves both the messages and the pictures. */
 export async function startNetworkServer(options: NetworkServerOptions): Promise<NetworkServer> {
-  const { host, assetsDirectory } = options;
-  const code = String(randomInt(CODE_RANGE.min, CODE_RANGE.max));
+  const { host, assetsDirectory, code } = options;
 
   const isAllowed = async (asset: AssetAddress, token: string): Promise<boolean> => {
     if (asset.kind === 'image') return host.canUseImages(token);
@@ -165,7 +163,6 @@ export async function startNetworkServer(options: NetworkServerOptions): Promise
   const address = server.address();
   return {
     port: typeof address === 'object' && address ? address.port : options.port,
-    code,
     close: async () => {
       stopHeartbeat();
       sockets.clients.forEach((socket) => {
