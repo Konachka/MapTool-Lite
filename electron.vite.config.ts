@@ -5,7 +5,17 @@ import { defineConfig } from 'electron-vite';
 const alias = { '@shared': resolve('src/shared') };
 
 export default defineConfig({
-  main: { resolve: { alias } },
+  main: {
+    resolve: { alias },
+    build: {
+      rolldownOptions: {
+        input: {
+          index: resolve('src/main/index.ts'),
+          'import-worker': resolve('src/main/import-worker.ts'),
+        },
+      },
+    },
+  },
   preload: {
     resolve: { alias },
     // A sandboxed preload can only be loaded as CommonJS.

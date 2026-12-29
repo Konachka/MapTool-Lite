@@ -2,13 +2,14 @@ import type { ReactElement } from 'react';
 import { LANGUAGES, LANGUAGE_NAMES, type Language } from '@shared/i18n';
 import type { Translate } from './App';
 
-const START_ACTIONS = ['create', 'join', 'continue'] as const;
+const UPCOMING_ACTIONS = ['join', 'continue'] as const;
 
 interface StartScreenProps {
   readonly t: Translate;
   readonly version: string;
   readonly language: Language;
   readonly saveFailed: boolean;
+  readonly onCreate: () => void;
   readonly onLanguageChange: (language: Language) => void;
 }
 
@@ -17,6 +18,7 @@ export function StartScreen({
   version,
   language,
   saveFailed,
+  onCreate,
   onLanguageChange,
 }: StartScreenProps): ReactElement {
   return (
@@ -27,7 +29,11 @@ export function StartScreen({
       </header>
 
       <nav className="start-actions">
-        {START_ACTIONS.map((action) => (
+        <button type="button" className="start-action" onClick={onCreate}>
+          <span className="start-action-title">{t('start.create.title')}</span>
+          <span className="start-action-hint">{t('start.create.hint')}</span>
+        </button>
+        {UPCOMING_ACTIONS.map((action) => (
           <button key={action} type="button" className="start-action" disabled>
             <span className="start-action-title">{t(`start.${action}.title`)}</span>
             <span className="start-action-status">{t('start.inDevelopment')}</span>
