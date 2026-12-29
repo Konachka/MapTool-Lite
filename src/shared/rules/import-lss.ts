@@ -147,7 +147,7 @@ const readResource = (source: unknown, index: number): Resource => {
   };
 };
 
-const mapKeys = <TKey extends string, TValue>(
+export const mapKeys = <TKey extends string, TValue>(
   keys: readonly TKey[],
   value: (key: TKey) => TValue,
 ): Record<TKey, TValue> =>
@@ -163,14 +163,24 @@ const parseJson = (text: string): unknown => {
 };
 
 const UNARMORED_DEFENSE_CLASSES = ['монах', 'monk'] as const;
-const LEVELS = { min: 1, max: 30 } as const;
-const SCORES = { min: 1, max: 50 } as const;
-const DEATH_SAVES = 3;
-const MAX_EXHAUSTION = 6;
-const PROFICIENCY_LEVELS = [0, 1, 2] as const;
+export const LEVELS = { min: 1, max: 30 } as const;
+export const SCORES = { min: 1, max: 50 } as const;
+export const DEATH_SAVES = 3;
+export const MAX_EXHAUSTION = 6;
+export const PROFICIENCY_LEVELS = [0, 1, 2] as const;
 
-const whole = (value: number | undefined, fallback: number, min: number, max: number): number =>
-  clamp(Math.round(value ?? fallback), min, max);
+export const whole = (
+  value: number | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number => clamp(Math.round(value ?? fallback), min, max);
+
+/** Monks lose Unarmored Defense while they hold a shield, so the two together look like a mistake. */
+export const shieldNotes = (className: string, shield: boolean): readonly ImportNote[] =>
+  shield && UNARMORED_DEFENSE_CLASSES.some((name) => className.toLowerCase().includes(name))
+    ? ['shieldWithUnarmoredDefense']
+    : [];
 
 /** Reads a character exported from Long Story Short as JSON. */
 export function importLssJson(text: string): ImportedSheet {
@@ -186,7 +196,6 @@ export function importLssJson(text: string): ImportedSheet {
   const resources = read(data, 'resources');
   const hitDieCount = readNumber(data, 'info', 'level', 'value');
   const level = whole(hitDieCount, 1, LEVELS.min, LEVELS.max);
-  const className = readText(data, 'info', 'charClass', 'value')?.toLowerCase() ?? '';
   const shield = read(data, 'vitality', 'shield', 'value') === true;
 
   const sheet: CharacterSheet = {
@@ -252,11 +261,9 @@ export function importLssJson(text: string): ImportedSheet {
           .join('\n\n'),
     ),
   };
-  const suspiciousShield =
-    shield && UNARMORED_DEFENSE_CLASSES.some((name) => className.includes(name));
   return {
     sheet: CharacterSheetSchema.parse(sheet),
-    notes: suspiciousShield ? ['shieldWithUnarmoredDefense'] : [],
+    notes: shieldNotes(sheet.info.class, shield),
     portraitUrl: readText(data, 'avatar', 'webp') ?? readText(data, 'avatar', 'jpeg'),
   };
 }
