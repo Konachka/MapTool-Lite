@@ -3,6 +3,7 @@ import type { Point } from '@shared/geometry';
 import { gridFromOutline } from '@shared/grid';
 import type { Translate } from '../App';
 import type { MapView } from '../view/map-view';
+import { EdgePanel } from './EdgePanel';
 import { GridPanel } from './GridPanel';
 import { MapCanvas, type Tool } from './MapCanvas';
 import { MapLibrary } from './MapLibrary';
@@ -34,6 +35,18 @@ export function TableScreen({ t, onExit }: TableScreenProps): ReactElement {
     if (view && active) view.setGrid(active.grid);
   }, [view, active]);
 
+  const outlining = Boolean(active) && tool === 'cell';
+  useEffect(() => {
+    if (!outlining) return undefined;
+    const cancel = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setTool('pan');
+    };
+    window.addEventListener('keydown', cancel);
+    return () => {
+      window.removeEventListener('keydown', cancel);
+    };
+  }, [outlining]);
+
   const applyOutline = (from: Point, to: Point): void => {
     if (!active) return;
     const grid = gridFromOutline(active.grid, from, to, outlineCells);
@@ -56,27 +69,9 @@ export function TableScreen({ t, onExit }: TableScreenProps): ReactElement {
       }}
       onDrop={importDropped}
     >
-      <nav className="toolbar">
-        <button type="button" onClick={onExit}>
-          {t('table.back')}
-        </button>
-        <hr />
-        <button
-          type="button"
-          aria-pressed={tool === 'pan'}
-          onClick={() => {
-            setTool('pan');
-          }}
-        >
-          {t('tool.pan')}
-        </button>
-        <button type="button" disabled={!active} onClick={() => view?.fit()}>
-          {t('tool.fit')}
-        </button>
-      </nav>
-
       <div className="stage">
-        <MapCanvas tool={active ? tool : 'pan'} onReady={setView} onOutline={applyOutline} />
+        <MapCanvas tool={outlining ? 'cell' : 'pan'} onReady={setView} onOutline={applyOutline} />
+        {outlining && <p className="stage-hint">{t('grid.outline.onMap')}</p>}
         {!active && (
           <div className="stage-empty">
             <p>{t('table.empty.title')}</p>
@@ -85,33 +80,60 @@ export function TableScreen({ t, onExit }: TableScreenProps): ReactElement {
         )}
       </div>
 
-      <aside className="panel">
-        {library.error && <p role="alert">{t(library.error)}</p>}
-        <MapLibrary
-          t={t}
-          maps={library.maps}
-          activeId={activeId}
-          importState={library.importState}
-          onSelect={library.select}
-          onDelete={(id) => void library.remove(id)}
-          onImport={() => void library.importWith(window.maptool.pickAndImportMap)}
-          onCancelImport={() => void window.maptool.cancelMapImport()}
-        />
-        {active && (
-          <GridPanel
-            key={active.id}
-            t={t}
-            grid={active.grid}
-            outlining={tool === 'cell'}
-            outlineCells={outlineCells}
-            onOutlineCellsChange={setOutlineCells}
-            onToggleOutlining={() => {
-              setTool(tool === 'cell' ? 'pan' : 'cell');
+      <EdgePanel side="left" label={t('panel.tools')}>
+        <nav className="toolbar">
+          <button type="button" onClick={onExit}>
+            {t('table.back')}
+          </button>
+          <hr />
+          <button
+            type="button"
+            aria-pressed={tool === 'pan'}
+            onClick={() => {
+              setTool('pan');
             }}
-            onChange={(grid) => void library.changeGrid(active.id, grid)}
+          >
+            {t('tool.pan')}
+          </button>
+          <button type="button" disabled={!active} onClick={() => view?.fit()}>
+            {t('tool.fit')}
+          </button>
+        </nav>
+      </EdgePanel>
+
+      <EdgePanel
+        side="right"
+        label={t('panel.maps')}
+        pinned={!active || library.importState.status !== 'idle' || Boolean(library.error)}
+      >
+        <div className="panel">
+          {library.error && <p role="alert">{t(library.error)}</p>}
+          <MapLibrary
+            t={t}
+            maps={library.maps}
+            activeId={activeId}
+            importState={library.importState}
+            onSelect={library.select}
+            onDelete={(id) => void library.remove(id)}
+            onImport={() => void library.importWith(window.maptool.pickAndImportMap)}
+            onCancelImport={() => void window.maptool.cancelMapImport()}
           />
-        )}
-      </aside>
+          {active && (
+            <GridPanel
+              key={active.id}
+              t={t}
+              grid={active.grid}
+              outlining={outlining}
+              outlineCells={outlineCells}
+              onOutlineCellsChange={setOutlineCells}
+              onToggleOutlining={() => {
+                setTool(tool === 'cell' ? 'pan' : 'cell');
+              }}
+              onChange={(grid) => void library.changeGrid(active.id, grid)}
+            />
+          )}
+        </div>
+      </EdgePanel>
     </div>
   );
 }

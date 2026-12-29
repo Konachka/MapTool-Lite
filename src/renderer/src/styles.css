@@ -151,10 +151,82 @@ input {
   outline-offset: 2px;
 }
 
+/* `clip` rather than `hidden`: focusing a field in a hidden panel must not scroll the map away. */
 .table {
-  display: grid;
-  grid-template-columns: 8.5rem 1fr 18rem;
+  position: relative;
   height: 100vh;
+  overflow: clip;
+}
+
+.edge {
+  --edge-hidden: 100%;
+  --edge-tab: 1.5rem;
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: var(--edge-tab);
+}
+
+.edge[data-side='left'] {
+  --edge-hidden: -100%;
+  right: auto;
+  left: 0;
+}
+
+.edge-tab {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: var(--edge-tab);
+  padding: 0.75rem 0;
+  translate: 0 -50%;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid #3a4a44;
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+}
+
+.edge[data-side='left'] .edge-tab {
+  rotate: 180deg;
+}
+
+/* The delay before closing forgives a hand that slips off the panel for a moment. */
+.edge-content {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 18rem;
+  background: var(--panel);
+  overflow-y: auto;
+  transform: translateX(var(--edge-hidden));
+  transition: transform 160ms ease-in 300ms;
+}
+
+.edge[data-side='left'] .edge-content {
+  right: auto;
+  left: 0;
+  width: 10rem;
+}
+
+.edge:hover .edge-content,
+.edge:has(:focus-visible) .edge-content,
+.edge[data-pinned='true'] .edge-content {
+  transform: none;
+  box-shadow: 0 0 24px rgb(0 0 0 / 50%);
+  transition: transform 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge .edge-content {
+    transition-duration: 0s;
+  }
 }
 
 .table button {
@@ -195,8 +267,6 @@ input {
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.75rem;
-  background: var(--panel);
-  overflow-y: auto;
 }
 
 .toolbar hr {
@@ -207,9 +277,20 @@ input {
 }
 
 .stage {
-  position: relative;
-  min-width: 0;
-  overflow: hidden;
+  position: absolute;
+  inset: 0;
+}
+
+.stage-hint {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  translate: -50% 0;
+  background: var(--panel);
+  border-radius: 6px;
+  pointer-events: none;
 }
 
 .map-canvas {
@@ -234,7 +315,7 @@ input {
 
 .stage-empty {
   position: absolute;
-  inset: 2rem;
+  inset: 2rem 20rem 2rem 3.5rem;
   display: grid;
   place-content: center;
   text-align: center;
@@ -256,8 +337,6 @@ input {
 
 .panel {
   padding: 1rem;
-  background: var(--panel);
-  overflow-y: auto;
 }
 
 .panel [role='alert'] {

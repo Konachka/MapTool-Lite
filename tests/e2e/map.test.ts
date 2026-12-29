@@ -29,6 +29,16 @@ const answerFileDialog = (app: ElectronApplication, path: string): Promise<void>
 
 const canvasOf = (page: Page): ReturnType<Page['getByTestId']> => page.getByTestId('map-canvas');
 
+/** Panels hide at the edges of the window until the mouse gets there. */
+const openPanel = (page: Page, side: 'left' | 'right'): Promise<void> =>
+  page.locator(`.edge[data-side="${side}"]`).hover();
+
+const isOnScreen = (page: Page, side: 'left' | 'right'): Promise<boolean> =>
+  page.locator(`.edge[data-side="${side}"] .edge-content`).evaluate((panel) => {
+    const { left, right } = panel.getBoundingClientRect();
+    return right > 0 && left < window.innerWidth;
+  });
+
 test('imports a map, zooms to full detail, fits the grid and keeps it after a restart', async () => {
   await withTemporaryDirectory(async (directory) => {
     const source = join(directory, 'Подземелье.png');
@@ -55,6 +65,11 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await expect(canvas).toHaveAttribute('data-level', String(fittedLevel));
     await test.step('map is shown', () => page.screenshot({ path: 'test-results/map-fit.png' }));
 
+    await page.mouse.move(640, 300);
+    await expect.poll(() => isOnScreen(page, 'right')).toBe(false);
+    expect(await isOnScreen(page, 'left')).toBe(false);
+    await page.screenshot({ path: 'test-results/panels-hidden.png' });
+
     const box = await canvas.boundingBox();
     if (!box) throw new Error('The map canvas is not on screen');
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -69,7 +84,14 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await test.step('zoomed and panned', () =>
       page.screenshot({ path: 'test-results/map-close.png' }));
 
+    await openPanel(page, 'left');
+    await expect.poll(() => isOnScreen(page, 'left')).toBe(true);
+    await page.screenshot({ path: 'test-results/panel-left.png' });
     await page.getByRole('button', { name: 'Показать всё' }).click();
+    await openPanel(page, 'right');
+    await page.getByRole('button', { name: 'Обвести клетку' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Обведите клетку на карте')).toBeHidden();
     await page.getByRole('button', { name: 'Обвести клетку' }).click();
     const scale = Number(await canvas.getAttribute('data-scale'));
     const toScreen = (x: number, y: number): [number, number] => [
@@ -79,6 +101,8 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await page.mouse.move(...toScreen(530, 530));
     await page.mouse.down();
     await page.mouse.move(...toScreen(830, 830), { steps: 5 });
+    await expect.poll(() => isOnScreen(page, 'right')).toBe(false);
+    await page.screenshot({ path: 'test-results/outlining.png' });
     await page.mouse.up();
     // One outlined cell of 300 px sets the size of every cell.
     const size = page.getByLabel('Размер клетки, px');
@@ -97,6 +121,7 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await expect(reopened.getByLabel('Размер клетки, px')).toHaveValue('100');
     await expect(reopened.getByLabel('Сдвиг по вертикали, px')).toHaveValue('30');
     await expect(canvasOf(reopened)).toHaveAttribute('data-pending', '0');
+    await openPanel(reopened, 'right');
     await reopened.getByRole('button', { name: 'Удалить карту «Подземелье»' }).click();
     await reopened.getByRole('button', { name: 'Отмена' }).click();
     await reopened.getByRole('button', { name: 'Удалить карту «Подземелье»' }).click();
