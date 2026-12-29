@@ -1,0 +1,240 @@
+import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import type { Token } from '@shared/game/state';
+import type { Point } from '@shared/geometry';
+import type { Grid } from '@shared/grid';
+import type { HitPoints } from '@shared/rules/character';
+import { SIZE_CELLS } from '@shared/rules/conditions';
+import { createTokenTexture, lookKey } from './token-texture';
+
+export interface TokenModel {
+  readonly token: Token;
+  readonly hitPoints: HitPoints | null;
+  /** Ready to show, in the language of the interface. */
+  readonly conditions: string;
+}
+
+interface TokenView {
+  readonly container: Container;
+  readonly picture: Sprite;
+  readonly marks: Graphics;
+  readonly label: Text;
+  model: TokenModel;
+  look: string;
+  /** Where it is drawn now; glides towards the position in the model. */
+  shown: Point;
+  /** Overrides the model while somebody is dragging it. */
+  held: Point | undefined;
+}
+
+const GLIDE = 0.3;
+const ARRIVED = 0.5;
+const HIDDEN_OPACITY = 0.45;
+const DEAD_OPACITY = 0.6;
+const LABEL_SIZE = 13;
+const LABEL_GAP = 3;
+/** On screen; a smaller token shows only its picture. */
+const SMALLEST_LABELLED = 34;
+const SELECTION_COLOR = '#ffffff';
+const DANGER_COLOR = '#d0432f';
+const HEALTH_COLORS = [
+  [0.5, '#58b368'],
+  [0.25, '#d9a441'],
+  [0, DANGER_COLOR],
+] as const;
+const BAR = { width: 0.8, height: 5, inset: 0.08 } as const;
+
+/** All tokens of the scene. Coordinates are those of the world, which the parent scales. */
+export class TokenLayer {
+  readonly container = new Container({ sortableChildren: true });
+  readonly #views = new Map<string, TokenView>();
+  readonly #textures = new Map<string, Promise<Texture>>();
+  #selected: ReadonlySet<string> = new Set();
+  #grid: Grid | undefined;
+  #destroyed = false;
+
+  constructor(private readonly onChange: () => void) {}
+
+  update(models: readonly TokenModel[], grid: Grid): void {
+    this.#grid = grid;
+    const present = new Set(models.map(({ token }) => token.id));
+    this.#views.forEach((view, id) => {
+      if (present.has(id)) return;
+      view.container.destroy({ children: true });
+      this.#views.delete(id);
+    });
+    models.forEach((model) => {
+      const view = this.#views.get(model.token.id) ?? this.#create(model);
+      // The host has answered the drag, so its word replaces the hand's.
+      if (view.model.token !== model.token) view.held = undefined;
+      view.model = model;
+      view.container.zIndex = model.token.order;
+      this.#dress(view);
+    });
+  }
+
+  select(ids: ReadonlySet<string>): void {
+    this.#selected = ids;
+  }
+
+  /** Shows tokens where a hand holds them; `null` puts them back. */
+  hold(id: string, point: Point | null, immediately: boolean): void {
+    const view = this.#views.get(id);
+    if (!view) return;
+    view.held = point ?? undefined;
+    if (point && immediately) view.shown = point;
+  }
+
+  /** Topmost first. */
+  at(point: Point): Token | undefined {
+    return [...this.#views.values()]
+      .toSorted((a, b) => b.model.token.order - a.model.token.order)
+      .find(({ shown, model }) => {
+        const radius = this.#side(model.token) / 2;
+        const [dx, dy] = [Math.abs(point.x - shown.x), Math.abs(point.y - shown.y)];
+        return model.token.shape === 'circle'
+          ? Math.hypot(dx, dy) <= radius
+          : Math.max(dx, dy) <= radius;
+      })?.model.token;
+  }
+
+  position(id: string): Point | undefined {
+    return this.#views.get(id)?.shown;
+  }
+
+  /** Moves everything a step closer to its place. Returns whether another frame is needed. */
+  draw(scale: number): boolean {
+    const moving = [...this.#views.values()].map((view) => {
+      const target = view.held ?? view.model.token;
+      const [dx, dy] = [target.x - view.shown.x, target.y - view.shown.y];
+      const arrived = Math.hypot(dx, dy) * scale < ARRIVED;
+      view.shown = arrived
+        ? { x: target.x, y: target.y }
+        : { x: view.shown.x + dx * GLIDE, y: view.shown.y + dy * GLIDE };
+      this.#place(view, scale);
+      return !arrived;
+    });
+    return moving.includes(true);
+  }
+
+  destroy(): void {
+    this.#destroyed = true;
+    this.container.destroy({ children: true });
+    this.#textures.forEach((texture) => void release(texture));
+    this.#textures.clear();
+  }
+
+  #side({ size }: Token): number {
+    return (this.#grid?.size ?? 0) * SIZE_CELLS[size];
+  }
+
+  #create(model: TokenModel): TokenView {
+    const picture = new Sprite({ texture: Texture.EMPTY, anchor: 0.5 });
+    const marks = new Graphics();
+    const label = new Text({
+      anchor: { x: 0.5, y: 0 },
+      style: {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: LABEL_SIZE,
+        fontWeight: '600',
+        fill: '#ffffff',
+        align: 'center',
+        stroke: { color: '#101816', width: 4, join: 'round' },
+      },
+    });
+    const container = new Container({ children: [picture, marks, label] });
+    this.container.addChild(container);
+    const view: TokenView = {
+      container,
+      picture,
+      marks,
+      label,
+      model,
+      look: '',
+      shown: { x: model.token.x, y: model.token.y },
+      held: undefined,
+    };
+    this.#views.set(model.token.id, view);
+    return view;
+  }
+
+  #dress(view: TokenView): void {
+    const { token, conditions } = view.model;
+    view.label.text = conditions ? `${token.name}\n${conditions}` : token.name;
+    const look = lookKey(token);
+    if (look === view.look) return;
+    view.look = look;
+    void this.#loadTexture(view, look);
+  }
+
+  async #loadTexture(view: TokenView, look: string): Promise<void> {
+    const loading = this.#textures.get(look) ?? createTokenTexture(view.model.token);
+    this.#textures.set(look, loading);
+    try {
+      const texture = await loading;
+      if (this.#destroyed || view.look !== look || view.picture.destroyed) return;
+      view.picture.texture = texture;
+      this.onChange();
+    } catch (error) {
+      console.error('A token could not be drawn', error);
+    }
+  }
+
+  #place(view: TokenView, scale: number): void {
+    const { container, picture, marks, label, model, shown } = view;
+    const { token, hitPoints } = model;
+    const side = this.#side(token);
+    const onScreen = side * scale;
+    const isDead = token.conditions.includes('dead');
+    container.position.set(shown.x, shown.y);
+    container.alpha = token.hidden ? HIDDEN_OPACITY : 1;
+    picture.setSize(side);
+    picture.angle = token.rotation;
+    picture.alpha = isDead ? DEAD_OPACITY : 1;
+    label.visible = Boolean(label.text) && onScreen >= SMALLEST_LABELLED;
+    label.scale.set(1 / scale);
+    label.y = side / 2 + LABEL_GAP / scale;
+
+    marks.clear();
+    if (isDead) this.#drawCross(marks, side);
+    if (hitPoints && onScreen >= SMALLEST_LABELLED) drawHealth(marks, hitPoints, side, scale);
+    if (this.#selected.has(token.id)) {
+      const radius = side / 2 + 2 / scale;
+      if (token.shape === 'circle') marks.circle(0, 0, radius);
+      else marks.rect(-radius, -radius, 2 * radius, 2 * radius);
+      marks.stroke({ width: 2.5 / scale, color: SELECTION_COLOR });
+    }
+  }
+
+  #drawCross(marks: Graphics, side: number): void {
+    const arm = side * 0.32;
+    marks
+      .moveTo(-arm, -arm)
+      .lineTo(arm, arm)
+      .moveTo(arm, -arm)
+      .lineTo(-arm, arm)
+      .stroke({ width: side * 0.07, color: DANGER_COLOR, cap: 'round' });
+  }
+}
+
+const release = async (texture: Promise<Texture>): Promise<void> => {
+  try {
+    (await texture).destroy(true);
+  } catch {
+    // It was never created; the failure has already been reported by whoever asked for it.
+  }
+};
+
+function drawHealth(marks: Graphics, hitPoints: HitPoints, side: number, scale: number): void {
+  const { current, max, temporary } = hitPoints;
+  if (max <= 0) return;
+  const share = Math.min(1, Math.max(0, current / max));
+  const color = HEALTH_COLORS.find(([from]) => share > from)?.[1] ?? DANGER_COLOR;
+  const width = side * BAR.width;
+  const height = BAR.height / scale;
+  const [left, top] = [-width / 2, side / 2 - side * BAR.inset - height];
+  marks.rect(left, top, width, height).fill({ color: '#101816', alpha: 0.85 });
+  marks.rect(left, top, width * share, height).fill(color);
+  if (temporary > 0) {
+    marks.rect(left, top, width, height).stroke({ width: 1.5 / scale, color: '#7fc4e8' });
+  }
+}

@@ -64,3 +64,21 @@ export function gridFromOutline(
     offsetY: roundToHundredths(wrap(Math.min(from.y, to.y), size)),
   };
 }
+
+const HALF_CELL = 0.5;
+
+/**
+ * Centre for a token of `cells` × `cells` that lines its sides up with the grid. Tokens smaller
+ * than a cell line up with halves of one, so that several fit inside.
+ */
+export const snapTokenCenter = (grid: Grid, center: Point, cells: number): Point => {
+  const step = grid.size * Math.min(1, Math.max(HALF_CELL, cells));
+  const half = (grid.size * cells) / 2;
+  const snap = (value: number, offset: number): number =>
+    Math.round((value - half - offset) / step) * step + offset + half;
+  return { x: snap(center.x, grid.offsetX), y: snap(center.y, grid.offsetY) };
+};
+
+/** Distance by the usual rule of the fifth edition: a diagonal step counts like a straight one. */
+export const distanceInCells = (grid: Grid, from: Point, to: Point): number =>
+  Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) / grid.size;

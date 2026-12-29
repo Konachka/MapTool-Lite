@@ -1,0 +1,107 @@
+import { z } from 'zod';
+import { GridSchema } from '../grid';
+import { CharacterSheetSchema } from '../rules/character';
+import { ROLL_MODES } from '../rules/dice';
+import {
+  CharacterSchema,
+  FogShapeSchema,
+  IdSchema,
+  PointSchema,
+  SceneSchema,
+  TokenSchema,
+} from './state';
+
+const MAX_BATCH = 500;
+const Name = z.string().max(200);
+const Ids = z.array(IdSchema).min(1).max(MAX_BATCH);
+
+const ScenePatch = SceneSchema.pick({ name: true, fogEnabled: true, playersCanMove: true })
+  .extend({ grid: GridSchema })
+  .partial();
+export const TokenPatchSchema = TokenSchema.omit({
+  id: true,
+  sceneId: true,
+  x: true,
+  y: true,
+}).partial();
+export type TokenPatch = Readonly<z.infer<typeof TokenPatchSchema>>;
+
+/** Everything anyone can ask the game to do. Ids of new entities are made by whoever asks. */
+export const CommandSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('campaign.rename'), name: Name.min(1) }),
+
+  z.object({
+    type: z.literal('scene.create'),
+    scene: SceneSchema.omit({ order: true }),
+  }),
+  z.object({ type: z.literal('scene.update'), id: IdSchema, patch: ScenePatch }),
+  z.object({ type: z.literal('scene.delete'), id: IdSchema }),
+  z.object({ type: z.literal('scene.activate'), id: IdSchema }),
+
+  z.object({
+    type: z.literal('token.create'),
+    tokens: z
+      .array(TokenSchema.omit({ order: true }))
+      .min(1)
+      .max(MAX_BATCH),
+  }),
+  z.object({ type: z.literal('token.update'), ids: Ids, patch: TokenPatchSchema }),
+  z.object({
+    type: z.literal('token.move'),
+    moves: z
+      .array(PointSchema.extend({ id: IdSchema }))
+      .min(1)
+      .max(MAX_BATCH),
+  }),
+  z.object({ type: z.literal('token.raise'), ids: Ids, to: z.enum(['front', 'back']) }),
+  z.object({ type: z.literal('token.delete'), ids: Ids }),
+
+  z.object({
+    type: z.literal('fog.draw'),
+    id: IdSchema,
+    sceneId: IdSchema,
+    shape: FogShapeSchema,
+  }),
+  z.object({
+    type: z.literal('fog.reset'),
+    sceneId: IdSchema,
+    to: z.enum(['covered', 'revealed']),
+  }),
+
+  z.object({ type: z.literal('character.create'), character: CharacterSchema }),
+  z.object({
+    type: z.literal('character.update'),
+    id: IdSchema,
+    patch: CharacterSheetSchema.partial(),
+  }),
+  z.object({
+    type: z.literal('character.assign'),
+    id: IdSchema,
+    ownerId: IdSchema.nullable(),
+  }),
+  z.object({
+    type: z.literal('character.portrait'),
+    id: IdSchema,
+    portraitId: CharacterSchema.shape.portraitId,
+  }),
+  z.object({ type: z.literal('character.delete'), id: IdSchema }),
+
+  z.object({
+    type: z.literal('dice.roll'),
+    id: IdSchema,
+    formula: Name,
+    label: Name,
+    mode: z.enum(ROLL_MODES),
+    hidden: z.boolean(),
+  }),
+
+  z.object({ type: z.literal('player.accept'), id: IdSchema }),
+  z.object({ type: z.literal('player.remove'), id: IdSchema }),
+]);
+
+export type Command = Readonly<z.infer<typeof CommandSchema>>;
+export type CommandType = Command['type'];
+export type CommandOf<TType extends CommandType> = Extract<Command, { type: TType }>;
+
+export const REJECTIONS = ['forbidden', 'missing', 'duplicate', 'badFormula', 'conflict'] as const;
+export type Rejection = (typeof REJECTIONS)[number];

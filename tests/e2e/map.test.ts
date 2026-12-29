@@ -1,9 +1,17 @@
-import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 import { maxLevelOf } from '@shared/tiles';
 import { launch, withTemporaryDirectory } from './launch';
+import {
+  answerFileDialog,
+  canvasOf,
+  createCampaign,
+  isOnScreen,
+  leavePanels,
+  openPanel,
+  openTab,
+} from './table';
 
 const MAP = { width: 5000, height: 3000 } as const;
 const CELL = 100;
@@ -22,30 +30,6 @@ async function writeMap(path: string): Promise<void> {
     .toFile(path);
 }
 
-const answerFileDialog = (app: ElectronApplication, path: string): Promise<void> =>
-  app.evaluate(({ dialog }, filePath) => {
-    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [filePath] });
-  }, path);
-
-const canvasOf = (page: Page): ReturnType<Page['getByTestId']> => page.getByTestId('map-canvas');
-
-/** Panels hide at the edges of the window until the mouse gets there. */
-const openPanel = (page: Page, side: 'left' | 'right'): Promise<void> =>
-  page.locator(`.edge[data-side="${side}"]`).hover();
-
-const isOnScreen = (page: Page, side: 'left' | 'right'): Promise<boolean> =>
-  page.locator(`.edge[data-side="${side}"] .edge-content`).evaluate((panel) => {
-    const { left, right } = panel.getBoundingClientRect();
-    return right > 0 && left < window.innerWidth;
-  });
-
-/** Moves to the map and waits, because a closing panel still covers part of it for a moment. */
-async function leavePanels(page: Page): Promise<void> {
-  await page.mouse.move(500, 300);
-  await expect.poll(() => isOnScreen(page, 'right')).toBe(false);
-  await expect.poll(() => isOnScreen(page, 'left')).toBe(false);
-}
-
 test('imports a map, zooms to full detail, fits the grid and keeps it after a restart', async () => {
   await withTemporaryDirectory(async (directory) => {
     const source = join(directory, 'Подземелье.png');
@@ -59,7 +43,7 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
       if (message.type() === 'error') problems.push(message.text());
     });
     await answerFileDialog(first, source);
-    await page.getByText('Создать игру').click();
+    await createCampaign(page, 'Проба');
     await expect(page.getByText('Перетащите сюда карту')).toBeVisible();
     await page.getByRole('button', { name: 'Добавить карту' }).click();
     await expect(page.getByRole('button', { name: 'Подземелье 5000 × 3000' })).toBeVisible();
@@ -127,7 +111,8 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
 
     const second = await launch(userData);
     const reopened = await second.firstWindow();
-    await reopened.getByText('Создать игру').click();
+    await reopened.getByText('Играть Мастером').click();
+    await reopened.getByRole('button', { name: 'Проба' }).first().click();
     await expect(reopened.getByLabel('Размер клетки, px')).toHaveValue('100');
     await expect(reopened.getByLabel('Сдвиг по вертикали, px')).toHaveValue('30');
     await expect(canvasOf(reopened)).toHaveAttribute('data-pending', '0');
@@ -140,7 +125,13 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await expect(reopened.getByText('Перетащите сюда карту')).toBeVisible();
     await expect(reopened.getByLabel('Размер клетки, px')).toBeHidden();
     await reopened.screenshot({ path: 'test-results/map-deleted.png' });
-    expect(await readdir(join(userData, 'maps'))).toEqual([]);
+    // The files stay until the game is closed, because the deletion can still be undone.
+    await openPanel(reopened, 'left');
+    await reopened.getByRole('button', { name: 'Отменить' }).click();
+    await openTab(reopened, 'Карты');
+    await expect(
+      reopened.getByRole('button', { name: 'Удалить карту «Подземелье»' }),
+    ).toBeVisible();
     await test.step('second run closes', () => second.close());
   });
 });
@@ -154,7 +145,7 @@ test('explains why a file cannot be imported', async () => {
     const app = await launch(join(directory, 'data'));
     const page = await app.firstWindow();
     await answerFileDialog(app, source);
-    await page.getByText('Создать игру').click();
+    await createCampaign(page, 'Проба');
     await page.getByRole('button', { name: 'Добавить карту' }).click();
     await expect(page.getByRole('alert')).toContainText('Это не PNG и не JPEG');
     await app.close();

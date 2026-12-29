@@ -1,0 +1,134 @@
+import { Container, Graphics, Text } from 'pixi.js';
+import type { Point } from '@shared/geometry';
+
+/** What the user is drawing at the moment; not a part of the game. World coordinates. */
+export type Sketch =
+  | { readonly kind: 'rectangle'; readonly from: Point; readonly to: Point }
+  | { readonly kind: 'line'; readonly from: Point; readonly to: Point }
+  | { readonly kind: 'brush'; readonly points: readonly Point[]; readonly radius: number }
+  | { readonly kind: 'spot'; readonly at: Point; readonly radius: number };
+
+type Project = (point: Point) => Point;
+
+const ACCENT = '#d9a441';
+const FILL_OPACITY = 0.2;
+const LINE_WIDTH = 2;
+const DOT_RADIUS = 5;
+const PULSE_MS = 700;
+const POINTER_LIFETIME_MS = 2800;
+const PULSE_RADIUS = 38;
+
+type Drawer<TKind extends Sketch['kind']> = (
+  graphics: Graphics,
+  sketch: Extract<Sketch, { kind: TKind }>,
+  project: Project,
+  scale: number,
+) => void;
+
+const drawers: { readonly [TKind in Sketch['kind']]: Drawer<TKind> } = {
+  rectangle: (graphics, sketch, project) => {
+    const [a, b] = [project(sketch.from), project(sketch.to)];
+    graphics
+      .rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y))
+      .fill({ color: ACCENT, alpha: FILL_OPACITY })
+      .stroke({ width: LINE_WIDTH, color: ACCENT });
+  },
+  line: (graphics, sketch, project) => {
+    const [a, b] = [project(sketch.from), project(sketch.to)];
+    graphics
+      .moveTo(a.x, a.y)
+      .lineTo(b.x, b.y)
+      .stroke({ width: LINE_WIDTH + 1, color: ACCENT, cap: 'round' });
+    graphics.circle(a.x, a.y, DOT_RADIUS).circle(b.x, b.y, DOT_RADIUS).fill(ACCENT);
+  },
+  brush: (graphics, { points, radius }, project, scale) => {
+    const [first, ...rest] = points.map(project);
+    if (!first) return;
+    if (!rest.length) {
+      graphics
+        .circle(first.x, first.y, radius * scale)
+        .fill({ color: ACCENT, alpha: FILL_OPACITY });
+      return;
+    }
+    graphics.moveTo(first.x, first.y);
+    rest.forEach(({ x, y }) => {
+      graphics.lineTo(x, y);
+    });
+    graphics.stroke({
+      width: 2 * radius * scale,
+      color: ACCENT,
+      alpha: FILL_OPACITY,
+      cap: 'round',
+      join: 'round',
+    });
+  },
+  spot: (graphics, { at, radius }, project, scale) => {
+    const { x, y } = project(at);
+    graphics.circle(x, y, radius * scale).stroke({ width: LINE_WIDTH, color: ACCENT });
+  },
+};
+
+export function drawSketch(
+  graphics: Graphics,
+  sketch: Sketch,
+  project: Project,
+  scale: number,
+): void {
+  // The table above pairs every kind with its own drawer; a lookup loses that pairing.
+  const draw = drawers[sketch.kind] as Drawer<Sketch['kind']>;
+  draw(graphics, sketch, project, scale);
+}
+
+interface PointerMark {
+  readonly container: Container;
+  readonly ring: Graphics;
+  readonly color: string;
+  readonly point: Point;
+  readonly since: number;
+}
+
+/** "Look here": rings that pulse for a few seconds with the name of whoever pointed. */
+export class PointerMarks {
+  readonly container = new Container();
+  #marks: readonly PointerMark[] = [];
+
+  add(name: string, color: string, point: Point): void {
+    const ring = new Graphics();
+    const label = new Text({
+      text: name,
+      anchor: { x: 0.5, y: 0 },
+      position: { x: 0, y: PULSE_RADIUS / 2 },
+      style: {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: 15,
+        fontWeight: '700',
+        fill: '#ffffff',
+        stroke: { color: '#101816', width: 4, join: 'round' },
+      },
+    });
+    const container = new Container({ children: [ring, label] });
+    this.container.addChild(container);
+    this.#marks = [...this.#marks, { container, ring, color, point, since: performance.now() }];
+  }
+
+  /** Returns whether another frame is needed. */
+  draw(project: Project, now: number): boolean {
+    const [alive, expired] = [
+      this.#marks.filter(({ since }) => now - since < POINTER_LIFETIME_MS),
+      this.#marks.filter(({ since }) => now - since >= POINTER_LIFETIME_MS),
+    ];
+    expired.forEach(({ container }) => {
+      container.destroy({ children: true });
+    });
+    alive.forEach(({ container, ring, color, point, since }) => {
+      const { x, y } = project(point);
+      const phase = ((now - since) % PULSE_MS) / PULSE_MS;
+      container.position.set(x, y);
+      ring.clear();
+      ring.circle(0, 0, DOT_RADIUS + 1).fill(color);
+      ring.circle(0, 0, PULSE_RADIUS * phase).stroke({ width: 3, color, alpha: 1 - phase });
+    });
+    this.#marks = alive;
+    return Boolean(alive.length);
+  }
+}

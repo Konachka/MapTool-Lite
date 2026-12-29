@@ -1,127 +1,96 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactElement } from 'react';
-import type { Point } from '@shared/geometry';
-import { MapView, type ViewStats } from '../view/map-view';
-
-export type Tool = 'pan' | 'cell';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import type { GameClient } from '../game/game-client';
+import { MapView, type SceneModel, type ViewStats } from '../view/map-view';
+import { TableInput, type InputContext } from './table-input';
 
 interface MapCanvasProps {
-  readonly tool: Tool;
+  readonly client: GameClient;
+  readonly model: SceneModel | undefined;
+  readonly input: InputContext;
   readonly onReady: (view: MapView | undefined) => void;
-  readonly onOutline: (from: Point, to: Point) => void;
 }
 
-interface Drag {
-  readonly kind: Tool;
-  readonly start: Point;
-  readonly last: Point;
-}
-
-const MouseButton = { Left: 0, Middle: 1 } as const;
-const WHEEL_SENSITIVITY = 0.0015;
-/** Firefox-style line scrolling and some mice report lines rather than pixels. */
-const PIXELS_PER_LINE = 33;
 const MEGABYTE = 1024 ** 2;
+const MISSED_COLOR = '#d9a441';
 
-const localPoint = (element: Element, event: { clientX: number; clientY: number }): Point => {
-  const { left, top } = element.getBoundingClientRect();
-  return { x: event.clientX - left, y: event.clientY - top };
+/** Published as attributes for the automated tests, which cannot look inside the canvas. */
+const publish = (host: HTMLElement, stats: ViewStats): void => {
+  Object.assign(host.dataset, {
+    level: String(stats.level),
+    pending: String(stats.pending),
+    cacheMb: String(Math.round(stats.cacheBytes / MEGABYTE)),
+    scale: String(stats.scale),
+    centerX: String(stats.center.x),
+    centerY: String(stats.center.y),
+  });
 };
 
-export function MapCanvas({ tool, onReady, onOutline }: MapCanvasProps): ReactElement {
+export function MapCanvas({ client, model, input, onReady }: MapCanvasProps): ReactElement {
   const hostRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<TableInput>(undefined);
   const [view, setView] = useState<MapView>();
-  const dragRef = useRef<Drag | undefined>(undefined);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return undefined;
     let created: MapView | undefined;
     let disposed = false;
-    // Published as attributes for the automated tests, which cannot look inside the canvas.
-    const publish = (stats: ViewStats): void => {
-      host.dataset['level'] = String(stats.level);
-      host.dataset['pending'] = String(stats.pending);
-      host.dataset['cacheMb'] = String(Math.round(stats.cacheBytes / MEGABYTE));
-      host.dataset['scale'] = String(stats.scale);
-    };
     const open = async (): Promise<void> => {
-      const next = await MapView.create(host, publish);
+      const next = await MapView.create(host, (stats) => {
+        publish(host, stats);
+      });
       if (disposed) {
         next.destroy();
         return;
       }
       created = next;
+      inputRef.current = new TableInput(host, next, client);
       setView(next);
       onReady(next);
     };
     void open();
+    const unsubscribe = [
+      client.on('drag', (tokens) => {
+        tokens.forEach(({ id, x, y }) => created?.holdToken(id, { x, y }, false));
+      }),
+      client.on('pointer', ({ name, color, point }) => {
+        created?.addPointer(name, color || MISSED_COLOR, point);
+      }),
+    ];
     return () => {
       disposed = true;
+      unsubscribe.forEach((stop) => {
+        stop();
+      });
+      inputRef.current?.destroy();
+      inputRef.current = undefined;
       created?.destroy();
+      setView(undefined);
       onReady(undefined);
     };
-  }, [onReady]);
+  }, [client, onReady]);
 
   useEffect(() => {
-    const host = hostRef.current;
-    if (!host || !view) return undefined;
-    // React attaches wheel listeners as passive, which cannot prevent the page from zooming.
-    const onWheel = (event: WheelEvent): void => {
-      event.preventDefault();
-      const pixels =
-        event.deltaMode === WheelEvent.DOM_DELTA_LINE
-          ? event.deltaY * PIXELS_PER_LINE
-          : event.deltaY;
-      view.zoom(Math.exp(-pixels * WHEEL_SENSITIVITY), localPoint(host, event));
-    };
-    host.addEventListener('wheel', onWheel, { passive: false });
-    return () => {
-      host.removeEventListener('wheel', onWheel);
-    };
-  }, [view]);
+    view?.show(model);
+  }, [view, model]);
 
-  const startDrag = (event: PointerEvent<HTMLDivElement>): void => {
-    const middle = event.button === MouseButton.Middle;
-    if (!middle && event.button !== MouseButton.Left) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const point = localPoint(event.currentTarget, event);
-    dragRef.current = { kind: middle ? 'pan' : tool, start: point, last: point };
-  };
+  useEffect(() => {
+    view?.select(input.selection);
+  }, [view, model, input.selection]);
 
-  const continueDrag = (event: PointerEvent<HTMLDivElement>): void => {
-    const drag = dragRef.current;
-    if (!drag || !view) return;
-    const point = localPoint(event.currentTarget, event);
-    dragRef.current = { ...drag, last: point };
-    if (drag.kind === 'pan') {
-      view.pan({ x: point.x - drag.last.x, y: point.y - drag.last.y });
-    } else {
-      view.setOutline({ from: view.toWorld(drag.start), to: view.toWorld(point) });
-    }
-  };
+  useEffect(() => {
+    inputRef.current?.setContext(input);
+  }, [view, input]);
 
-  const endDrag = (completed: boolean): void => {
-    const drag = dragRef.current;
-    dragRef.current = undefined;
-    if (!drag || !view || drag.kind !== 'cell') return;
-    view.setOutline(undefined);
-    if (completed) onOutline(view.toWorld(drag.start), view.toWorld(drag.last));
-  };
+  useEffect(
+    () => () => {
+      inputRef.current?.cancel();
+      view?.setSketch(undefined);
+    },
+    [view, input.tool],
+  );
 
   return (
-    <div
-      ref={hostRef}
-      className="map-canvas"
-      data-tool={tool}
-      data-testid="map-canvas"
-      onPointerDown={startDrag}
-      onPointerMove={continueDrag}
-      onPointerUp={() => {
-        endDrag(true);
-      }}
-      onPointerCancel={() => {
-        endDrag(false);
-      }}
-    />
+    <div ref={hostRef} className="map-canvas" data-tool={input.tool} data-testid="map-canvas" />
   );
 }

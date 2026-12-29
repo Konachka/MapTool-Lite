@@ -24,8 +24,8 @@ describe('settings store', () => {
   });
 
   test('saved settings survive a restart and leave no temporary file', async () => {
-    saveSettings(path, { language: 'en' });
-    expect(await loadSettings(path)).toEqual({ language: 'en' });
+    saveSettings(path, { ...DEFAULT_SETTINGS, language: 'en' });
+    expect(await loadSettings(path)).toEqual({ ...DEFAULT_SETTINGS, language: 'en' });
     expect(await readdir(directory)).toEqual(['settings.json']);
   });
 
