@@ -3,6 +3,7 @@ import { constants, createReadStream } from 'node:fs';
 import { copyFile, mkdtemp, readdir, rename, rm } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import sharp, { type Metadata } from 'sharp';
 import { DEFAULT_GRID } from '@shared/grid';
 import type { Size } from '@shared/geometry';
@@ -35,8 +36,13 @@ const PNG_FORMAT = 'png';
 const NORMAL_ORIENTATION = 1;
 const TILE_WEBP = { quality: 85, effort: 2 } as const;
 const THUMBNAIL_SIZE = 256;
+const HELD_FILE_CODES = ['EPERM', 'EACCES', 'EBUSY'] as const;
+const RENAME_RETRY_MS = 250;
 const PROGRESS_INTERVAL_MS = 250;
 const READ_OPTIONS = { limitInputPixels: MAX_MAP_SIDE ** 2, sequentialRead: true } as const;
+
+// libvips keeps recently used files open, and Windows refuses to move or delete an open file.
+sharp.cache(false);
 
 const toImportError = (error: unknown): MapImportError => {
   if (error instanceof MapImportError) return error;
@@ -92,6 +98,18 @@ function watchTiles(
   };
 }
 
+/** Antivirus software on Windows briefly holds freshly written files, which blocks the rename. */
+async function renameWhenReleased(from: string, to: string, attemptsLeft = 20): Promise<void> {
+  try {
+    await rename(from, to);
+  } catch (error) {
+    const held = HELD_FILE_CODES.some((code) => hasErrorCode(error, code));
+    if (!held || !attemptsLeft) throw error;
+    await delay(RENAME_RETRY_MS);
+    await renameWhenReleased(from, to, attemptsLeft - 1);
+  }
+}
+
 /**
  * Cuts an image into tiles inside `library`. The work happens in a `partial-` folder that is
  * renamed only when complete, so the library never contains a half-imported map.
@@ -143,10 +161,10 @@ export async function importMap(
     writeJsonFile(join(work, MAP_INFO_FILE), map);
     // A folder already there is one whose map.json was unreadable; the fresh import replaces it.
     await rm(join(library, id), { recursive: true, force: true });
-    await rename(work, join(library, id));
+    await renameWhenReleased(work, join(library, id));
     return map;
   } catch (error) {
-    await rm(work, { recursive: true, force: true });
+    await rm(work, { recursive: true, force: true, maxRetries: 10 });
     throw toImportError(error);
   } finally {
     stopWatching();

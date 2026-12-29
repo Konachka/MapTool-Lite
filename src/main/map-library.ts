@@ -47,6 +47,6 @@ export async function removePartialImports(library: string): Promise<void> {
   await Promise.all(
     entries
       .filter((name) => name.startsWith(PARTIAL_PREFIX))
-      .map((name) => rm(join(library, name), { recursive: true, force: true })),
+      .map((name) => rm(join(library, name), { recursive: true, force: true, maxRetries: 10 })),
   );
 }
