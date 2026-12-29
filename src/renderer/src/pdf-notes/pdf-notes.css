@@ -1,0 +1,271 @@
+@font-face {
+  font-family: PdfNotes;
+  src: url('./assets/DejaVuSansCondensed.ttf') format('truetype');
+}
+
+.pdf-notes {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--table);
+}
+
+.pdf-notes-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--panel);
+  border-bottom: 1px solid #3a4a44;
+}
+
+.pdf-notes-toolbar h2 {
+  flex: 1 1 8rem;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+}
+
+.pdf-notes-group {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.pdf-notes-group output {
+  min-width: 3rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf-notes .pdf-notes-button,
+.pdf-notes-group select,
+.pdf-notes-group input[type='color'] {
+  height: 2.25rem;
+  padding: 0.375rem 0.5rem;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #3a4a44;
+  border-radius: 6px;
+}
+
+.pdf-notes-group select {
+  background: var(--panel);
+}
+
+.pdf-notes-group input[type='color'] {
+  width: 2.25rem;
+  padding: 0.25rem;
+}
+
+.pdf-notes .pdf-notes-button:enabled {
+  cursor: pointer;
+}
+
+.pdf-notes .pdf-notes-button:enabled:hover,
+.pdf-notes .pdf-notes-button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.pdf-notes .pdf-notes-button[aria-pressed='true'] {
+  background: #33402f;
+}
+
+.pdf-notes .pdf-notes-button:disabled {
+  color: #6d7a72;
+}
+
+.pdf-notes .pdf-notes-save:enabled {
+  padding-inline: 0.75rem;
+  color: #1c1608;
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.pdf-notes-button svg {
+  display: block;
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pdf-notes-notice {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  overflow-wrap: anywhere;
+  color: var(--accent);
+  background: var(--panel);
+}
+
+.pdf-notes-message {
+  margin: auto;
+  padding: 2rem;
+  text-align: center;
+  font-size: 1.125rem;
+}
+
+.pdf-notes-scroller {
+  flex: 1;
+  min-height: 0;
+  padding: 1rem;
+  overflow: auto;
+  /* The page width depends on the free width, so the bar must not come and go. */
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+}
+
+.pdf-notes-page {
+  position: relative;
+  margin: 0 auto 1rem;
+  background: #fff;
+  color: #000;
+  color-scheme: light;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 40%);
+}
+
+.pdf-notes-canvas,
+.pdf-notes-canvas canvas,
+.pdf-notes-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pdf-notes-page-error {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 2rem;
+  text-align: center;
+}
+
+.pdf-notes-form {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pdf-notes-form > * {
+  position: absolute;
+  margin: 0;
+  padding: 0 2px;
+  translate: -50% -50%;
+  font-family: PdfNotes, sans-serif;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  line-height: 1.4;
+  background: rgb(60 110 220 / 12%);
+  border: 1px solid rgb(60 110 220 / 45%);
+  border-radius: 0;
+  resize: none;
+}
+
+.pdf-notes-form > select {
+  appearance: none;
+}
+
+.pdf-notes-form > select:not([multiple], [size]) {
+  background-image:
+    linear-gradient(45deg, transparent 50%, #3c6edc 50%),
+    linear-gradient(-45deg, transparent 50%, #3c6edc 50%);
+  background-repeat: no-repeat;
+  background-position:
+    right 8px center,
+    right 3px center;
+  background-size: 5px 5px;
+}
+
+.pdf-notes-form > input:is([type='checkbox'], [type='radio']) {
+  accent-color: #2456c4;
+}
+
+.pdf-notes-form :focus-visible,
+.pdf-notes-text-editor:focus-visible {
+  outline: 2px solid #b26a00;
+  outline-offset: 1px;
+}
+
+/* With the selection tool only the notes catch the mouse, so the fields below stay usable. */
+.pdf-notes-layer {
+  overflow: hidden;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  touch-action: none;
+}
+
+.pdf-notes-layer[data-tool='select'] {
+  pointer-events: none;
+}
+
+.pdf-notes-layer[data-tool='text'] {
+  cursor: text;
+}
+
+.pdf-notes-layer:is([data-tool='pencil'], [data-tool='eraser']) {
+  cursor: crosshair;
+}
+
+.pdf-notes-note text,
+.pdf-notes-text-editor {
+  font-family: PdfNotes, sans-serif;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  white-space: pre;
+}
+
+.pdf-notes-note text {
+  user-select: none;
+}
+
+.pdf-notes-note:focus {
+  outline: none;
+}
+
+.pdf-notes-note-frame {
+  stroke: none;
+}
+
+.pdf-notes-layer[data-tool='select'] .pdf-notes-note-frame {
+  pointer-events: all;
+  cursor: move;
+}
+
+.pdf-notes-layer[data-tool='select'] .pdf-notes-note:hover .pdf-notes-note-frame,
+.pdf-notes-note-frame[data-selected='true'] {
+  stroke: #b26a00;
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.pdf-notes-note:focus-visible .pdf-notes-note-frame {
+  stroke-dasharray: none;
+  stroke-width: 2px;
+}
+
+.pdf-notes-text-editor {
+  position: absolute;
+  min-width: 3em;
+  margin: 0;
+  padding: 0;
+  field-sizing: content;
+  line-height: 1.2;
+  background: rgb(255 255 255 / 70%);
+  border: 0;
+  resize: none;
+  overflow: hidden;
+}
