@@ -6,6 +6,10 @@ test('starts in Russian and remembers the chosen language', async () => {
     const first = await launch(userData);
     const page = await first.firstWindow();
     await expect(page.getByText('Создать игру')).toBeVisible();
+    await expect
+      .poll(() => page.locator('header img').evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    await page.screenshot({ path: 'test-results/start.png' });
     expect(await page.evaluate(() => 'require' in window)).toBe(false);
     await page.getByLabel('English').check();
     await expect(page.getByText('Create a game')).toBeVisible();

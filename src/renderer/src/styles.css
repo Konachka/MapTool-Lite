@@ -42,6 +42,20 @@ h1 {
   letter-spacing: -0.02em;
 }
 
+header {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+/* The drawing itself is shaped for corners of 22% of its side. */
+header img {
+  width: 7rem;
+  height: 7rem;
+  background: var(--ink);
+  border-radius: 22%;
+}
+
 header p {
   margin: 0.25rem 0 0;
   font-size: 1.125rem;

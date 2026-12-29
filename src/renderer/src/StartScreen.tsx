@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { LANGUAGES, LANGUAGE_NAMES, type Language } from '@shared/i18n';
 import type { Translate } from './App';
+import logo from './assets/logo.svg';
 
 const UPCOMING_ACTIONS = ['join', 'continue'] as const;
 
@@ -24,8 +25,11 @@ export function StartScreen({
   return (
     <main className="start">
       <header>
-        <h1>MapTool Lite</h1>
-        <p>{t('app.tagline')}</p>
+        <img src={logo} alt="" />
+        <div>
+          <h1>MapTool Lite</h1>
+          <p>{t('app.tagline')}</p>
+        </div>
       </header>
 
       <nav className="start-actions">
