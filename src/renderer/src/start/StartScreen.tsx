@@ -1,16 +1,15 @@
 import type { ReactElement } from 'react';
 import { LANGUAGES, LANGUAGE_NAMES, type Language } from '@shared/i18n';
-import type { Translate } from './App';
-import logo from './assets/logo.svg';
-
-const UPCOMING_ACTIONS = ['join', 'continue'] as const;
+import type { Translate } from '../App';
+import logo from '../assets/logo.svg';
 
 interface StartScreenProps {
   readonly t: Translate;
   readonly version: string;
   readonly language: Language;
   readonly saveFailed: boolean;
-  readonly onCreate: () => void;
+  readonly onPlay: () => void;
+  readonly onJoin: () => void;
   readonly onLanguageChange: (language: Language) => void;
 }
 
@@ -19,12 +18,17 @@ export function StartScreen({
   version,
   language,
   saveFailed,
-  onCreate,
+  onPlay,
+  onJoin,
   onLanguageChange,
 }: StartScreenProps): ReactElement {
+  const actions = [
+    { name: 'create', onClick: onPlay },
+    { name: 'join', onClick: onJoin },
+  ] as const;
   return (
     <main className="start">
-      <header>
+      <header className="start-header">
         <img src={logo} alt="" />
         <div>
           <h1>MapTool Lite</h1>
@@ -33,20 +37,15 @@ export function StartScreen({
       </header>
 
       <nav className="start-actions">
-        <button type="button" className="start-action" onClick={onCreate}>
-          <span className="start-action-title">{t('start.create.title')}</span>
-          <span className="start-action-hint">{t('start.create.hint')}</span>
-        </button>
-        {UPCOMING_ACTIONS.map((action) => (
-          <button key={action} type="button" className="start-action" disabled>
-            <span className="start-action-title">{t(`start.${action}.title`)}</span>
-            <span className="start-action-status">{t('start.inDevelopment')}</span>
-            <span className="start-action-hint">{t(`start.${action}.hint`)}</span>
+        {actions.map(({ name, onClick }) => (
+          <button key={name} type="button" className="start-action" onClick={onClick}>
+            <span className="start-action-title">{t(`start.${name}.title`)}</span>
+            <span className="start-action-hint">{t(`start.${name}.hint`)}</span>
           </button>
         ))}
       </nav>
 
-      <footer>
+      <footer className="start-footer">
         <fieldset className="language">
           <legend>{t('settings.language')}</legend>
           {LANGUAGES.map((option) => (
