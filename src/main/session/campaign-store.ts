@@ -1,12 +1,11 @@
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import type { CampaignProblem, RestorePoint } from '@shared/campaigns';
 import { applyChanges, ChangeSchema, type Change } from '@shared/game/changes';
 import { CAMPAIGN_KEY, GameStateSchema, type GameState } from '@shared/game/state';
 
 export const CAMPAIGN_FORMAT = 1;
 
-export const CAMPAIGN_PROBLEMS = ['newerVersion', 'damaged', 'busy'] as const;
-export type CampaignProblem = (typeof CAMPAIGN_PROBLEMS)[number];
 export class CampaignStoreError extends Error {
   override readonly name = 'CampaignStoreError';
 
@@ -16,14 +15,6 @@ export class CampaignStoreError extends Error {
   ) {
     super(`Campaign cannot be opened: ${reason}`, options);
   }
-}
-
-export interface RestorePoint {
-  readonly id: number;
-  readonly name: string;
-  readonly at: number;
-  /** Made by the application at the start of a game, not by the user. */
-  readonly automatic: boolean;
 }
 
 export interface CampaignSummary {

@@ -6,11 +6,12 @@ import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { assetPath, parseAssetPath } from '@shared/assets';
+import type { SessionStatus } from '@shared/campaigns';
 import { applyChanges } from '@shared/game/changes';
 import type { GameState } from '@shared/game/state';
 import { importMap } from '../../src/main/map-import';
 import { readMap } from '../../src/main/map-library';
-import { NetworkClient, type ClientStatus } from '../../src/main/session/network-client';
+import { NetworkClient } from '../../src/main/session/network-client';
 import {
   ASSET_TOKEN_HEADER,
   startNetworkServer,
@@ -33,12 +34,12 @@ describe('a game over the network', () => {
 
   interface Player {
     readonly client: NetworkClient;
-    readonly statuses: ClientStatus[];
+    readonly statuses: SessionStatus[];
     state: GameState | undefined;
   }
 
   const joinAs = (name: string, code = CODE): Player => {
-    const statuses: ClientStatus[] = [];
+    const statuses: SessionStatus[] = [];
     const player: { state: GameState | undefined } = { state: undefined };
     const client = new NetworkClient({
       address: '127.0.0.1',
@@ -73,7 +74,7 @@ describe('a game over the network', () => {
     return id;
   };
 
-  const lastStatus = ({ statuses }: Player): ClientStatus | undefined => statuses.at(-1);
+  const lastStatus = ({ statuses }: Player): SessionStatus | undefined => statuses.at(-1);
 
   const listen = (port: number, code = CODE): Promise<NetworkServer> =>
     startNetworkServer({

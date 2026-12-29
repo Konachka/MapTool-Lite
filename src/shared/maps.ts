@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { GridSchema } from './grid';
-import { tileKey, type TileAddress } from './tiles';
 
 export const MAP_FILE_VERSION = 1;
 /** Longest side of an importable image, in pixels. */
@@ -36,13 +35,5 @@ export type ImportResult =
   | { readonly status: 'cancelled' }
   | { readonly status: 'failed'; readonly reason: ImportFailure };
 
-export const MAP_SCHEME = 'maptool';
-export const MAP_HOST = 'maps';
 export const THUMBNAIL_FILE = 'thumbnail.webp';
 export const TILES_DIRECTORY = 'tiles_files';
-
-const mapUrl = (id: string, path: string): string => `${MAP_SCHEME}://${MAP_HOST}/${id}/${path}`;
-
-export const thumbnailUrl = (id: string): string => mapUrl(id, THUMBNAIL_FILE);
-export const tileUrl = (id: string, tile: TileAddress): string =>
-  mapUrl(id, `${TILES_DIRECTORY}/${tileKey(tile)}.webp`);

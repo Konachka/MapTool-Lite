@@ -7,6 +7,9 @@ export type AssetAddress =
   | { readonly kind: 'thumbnail'; readonly mapId: string }
   | { readonly kind: 'image'; readonly imageId: string };
 
+export const ASSET_SCHEME = 'maptool';
+const ASSET_HOST = 'game';
+
 const MAPS = 'maps';
 const IMAGES = 'images';
 
@@ -16,6 +19,9 @@ export const assetPath = (asset: AssetAddress): string => {
   const { level, column, row } = asset.tile;
   return `${MAPS}/${asset.mapId}/${TILES_DIRECTORY}/${level}/${column}_${row}.webp`;
 };
+
+export const assetUrl = (asset: AssetAddress): string =>
+  `${ASSET_SCHEME}://${ASSET_HOST}/${assetPath(asset)}`;
 
 // A tile file as "level/column_row.webp". Matches "12/3_4.webp" → ("12", "3", "4"); rejects "12/../4.webp" and "12/3_4.png".
 // https://regex101.com/?flavor=javascript&regex=%5E%28%5Cd%7B1%2C2%7D%29%5C%2F%28%5Cd%7B1%2C3%7D%29_%28%5Cd%7B1%2C3%7D%29%5C.webp%24&flags=gm&testString=12%2F3_4.webp%0A12%2F..%2F4.webp%0A12%2F3_4.png

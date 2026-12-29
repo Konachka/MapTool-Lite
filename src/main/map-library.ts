@@ -1,10 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Grid } from '@shared/grid';
 import { MapInfoSchema, type MapInfo } from '@shared/maps';
 import { FileErrorCode, hasErrorCode } from './errors';
-import { writeJsonFile } from './json-file';
 import { renameWhenReleased } from './rename';
 
 export const MAP_INFO_FILE = 'map.json';
@@ -34,12 +31,6 @@ export async function listMaps(library: string): Promise<readonly MapInfo[]> {
   return maps
     .filter((map) => map !== undefined)
     .sort((a, b) => b.importedAt.localeCompare(a.importedAt));
-}
-
-/** Synchronous so that quick successive edits, as when dragging a slider, are saved in order. */
-export function saveGrid(library: string, id: string, grid: Grid): void {
-  const path = join(library, id, MAP_INFO_FILE);
-  writeJsonFile(path, { ...MapInfoSchema.parse(JSON.parse(readFileSync(path, 'utf8'))), grid });
 }
 
 /**

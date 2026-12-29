@@ -1,22 +1,14 @@
 import { WebSocket } from 'ws';
+import { z } from 'zod';
+import type { SessionStatus } from '@shared/campaigns';
 import {
   PROTOCOL_VERSION,
   ServerMessageSchema,
   type ClientMessage,
   type Hello,
-  type Refusal,
   type ServerMessage,
 } from '@shared/game/protocol';
 import { ASSET_TOKEN_HEADER, IMAGE_UPLOAD_PATH, SOCKET_PATH } from './network-server';
-import { z } from 'zod';
-
-export type ClientStatus =
-  | { readonly status: 'connecting' }
-  | { readonly status: 'waiting' }
-  | { readonly status: 'connected' }
-  /** The connection dropped after it had worked; the client keeps trying by itself. */
-  | { readonly status: 'reconnecting' }
-  | { readonly status: 'failed'; readonly reason: Refusal | 'unreachable' };
 
 export interface NetworkClientOptions {
   readonly address: string;
@@ -25,7 +17,7 @@ export interface NetworkClientOptions {
   readonly name: string;
   readonly key: string;
   readonly onMessage: (message: ServerMessage) => void;
-  readonly onStatus: (status: ClientStatus) => void;
+  readonly onStatus: (status: SessionStatus) => void;
 }
 
 const HANDSHAKE_TIMEOUT_MS = 8000;

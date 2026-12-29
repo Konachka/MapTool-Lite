@@ -178,11 +178,18 @@ export class SessionHost {
     this.#commit(diffStates(this.#state, next));
   }
 
-  end(): void {
-    [...this.#sessions].forEach((session) => {
-      if (session.user.role === 'player') this.#end(session, 'ended');
+  /** Sends the players home; the Master plays on. */
+  endForPlayers(): void {
+    const leaving = [...this.#sessions].filter(({ user }) => user.role === 'player');
+    leaving.forEach((session) => {
+      this.#end(session, 'ended');
     });
-    this.#sessions.clear();
+    const players = leaving
+      .map(({ user }) => this.#state.players[user.id])
+      .filter((player) => player !== undefined);
+    if (players.length) {
+      this.#commit(players.map((player) => setPlayer({ ...player, online: false })));
+    }
   }
 
   #isAdmitted(assetToken: string): boolean {

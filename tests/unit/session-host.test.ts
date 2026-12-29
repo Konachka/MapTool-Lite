@@ -309,3 +309,13 @@ test('opening a restore point keeps the people at the table', () => {
   expect(host.state.players[id]).toMatchObject({ accepted: true, online: true });
   expect(host.state.tokens).toEqual({});
 });
+
+test('ending the game for players leaves the Master at the table', () => {
+  const { host, master } = start();
+  const { client, id } = joinAsHero(host, master);
+  host.endForPlayers();
+  expect(client.last('refused')?.reason).toBe('ended');
+  expect(host.state.players[id]?.online).toBe(false);
+  master.command(move('goblin'));
+  expect(host.state.tokens['goblin']?.x).toBe(111);
+});
