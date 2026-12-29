@@ -39,6 +39,13 @@ const isOnScreen = (page: Page, side: 'left' | 'right'): Promise<boolean> =>
     return right > 0 && left < window.innerWidth;
   });
 
+/** Moves to the map and waits, because a closing panel still covers part of it for a moment. */
+async function leavePanels(page: Page): Promise<void> {
+  await page.mouse.move(500, 300);
+  await expect.poll(() => isOnScreen(page, 'right')).toBe(false);
+  await expect.poll(() => isOnScreen(page, 'left')).toBe(false);
+}
+
 test('imports a map, zooms to full detail, fits the grid and keeps it after a restart', async () => {
   await withTemporaryDirectory(async (directory) => {
     const source = join(directory, 'Подземелье.png');
@@ -65,9 +72,7 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await expect(canvas).toHaveAttribute('data-level', String(fittedLevel));
     await test.step('map is shown', () => page.screenshot({ path: 'test-results/map-fit.png' }));
 
-    await page.mouse.move(640, 300);
-    await expect.poll(() => isOnScreen(page, 'right')).toBe(false);
-    expect(await isOnScreen(page, 'left')).toBe(false);
+    await leavePanels(page);
     await page.screenshot({ path: 'test-results/panels-hidden.png' });
 
     const box = await canvas.boundingBox();
@@ -93,6 +98,7 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await page.keyboard.press('Escape');
     await expect(page.getByText('Обведите клетку на карте')).toBeHidden();
     await page.getByRole('button', { name: 'Обвести клетку' }).click();
+    await leavePanels(page);
     const scale = Number(await canvas.getAttribute('data-scale'));
     const toScreen = (x: number, y: number): [number, number] => [
       box.x + box.width / 2 + (x - MAP.width / 2) * scale,
