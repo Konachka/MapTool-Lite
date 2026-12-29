@@ -12,9 +12,10 @@ import { IpcChannel, type Bootstrap } from '@shared/ipc';
 import { MAP_EXTENSIONS, type ImportResult } from '@shared/maps';
 import { SettingsSchema } from '@shared/settings';
 import { serveAssets } from './asset-protocol';
+import { registerFilesIpc } from './files-ipc';
 import { loadIdentity } from './identity';
 import { saveImage } from './image-store';
-import { createMapImporter } from './map-importer';
+import { createMapImporter, type MapImporter } from './map-importer';
 import { readMap } from './map-library';
 import { hostAddresses, parseAddress } from './session/addresses';
 import { localAssets } from './session/asset-source';
@@ -34,6 +35,7 @@ import {
 } from './session/game-session';
 import { loadSettings, saveSettings } from './settings-store';
 import type { AppPaths } from './storage';
+import { registerTransferIpc } from './transfer-ipc';
 
 const NameSchema = z.string().trim().min(1).max(200);
 const JoinRequestSchema = z.object({
@@ -170,12 +172,14 @@ export function registerIpc(
     hosted().openRestorePoint(z.int().parse(id));
   });
 
-  registerMapImport(paths.maps);
+  const importer = createMapImporter(paths.maps);
+  registerMapImport(importer);
+  registerTransferIpc({ paths, importer, currentState: () => hosted().state() });
+  registerFilesIpc();
   return { closeSession };
 }
 
-function registerMapImport(library: string): void {
-  const importer = createMapImporter(library);
+function registerMapImport(importer: MapImporter): void {
   const importFrom = (event: IpcMainInvokeEvent, source: string): Promise<ImportResult> =>
     importer.run(source, (fraction) => {
       if (!event.sender.isDestroyed()) event.sender.send(IpcChannel.MapImportProgress, fraction);

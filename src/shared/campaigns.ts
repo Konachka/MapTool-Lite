@@ -53,3 +53,19 @@ export type SessionStatus =
   /** The connection dropped after it had worked; the application keeps trying by itself. */
   | { readonly status: 'reconnecting' }
   | { readonly status: 'failed'; readonly reason: Refusal | 'unreachable' };
+
+export const ARCHIVE_EXTENSION = 'mtlite';
+
+export const TRANSFER_FAILURES = [
+  'notCampaign',
+  'newerVersion',
+  'damaged',
+  'diskFull',
+  'unknown',
+] as const;
+export type TransferFailure = (typeof TRANSFER_FAILURES)[number];
+
+export type TransferResult =
+  | { readonly status: 'done' }
+  | { readonly status: 'cancelled' }
+  | { readonly status: 'failed'; readonly reason: TransferFailure };

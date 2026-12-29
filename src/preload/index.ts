@@ -5,6 +5,7 @@ import type {
   OpenResult,
   RestorePoint,
   SessionStatus,
+  TransferResult,
 } from '@shared/campaigns';
 import type { ServerMessage } from '@shared/game/protocol';
 import { IpcChannel, type Bootstrap, type MaptoolApi } from '@shared/ipc';
@@ -35,6 +36,11 @@ const api: MaptoolApi = {
   openCampaign: (id) => ipcRenderer.invoke(IpcChannel.OpenCampaign, id) as Promise<OpenResult>,
   deleteCampaign: (id) => ipcRenderer.invoke(IpcChannel.DeleteCampaign, id) as Promise<void>,
 
+  exportCampaign: () => ipcRenderer.invoke(IpcChannel.ExportCampaign) as Promise<TransferResult>,
+  importCampaign: () => ipcRenderer.invoke(IpcChannel.ImportCampaign) as Promise<TransferResult>,
+  cancelTransfer: () => ipcRenderer.invoke(IpcChannel.CancelTransfer) as Promise<void>,
+  onTransferProgress: (listener) => subscribe<number>(IpcChannel.TransferProgress, listener),
+
   joinGame: (request) => ipcRenderer.invoke(IpcChannel.JoinGame, request) as Promise<boolean>,
   leaveGame: () => ipcRenderer.invoke(IpcChannel.LeaveGame) as Promise<void>,
   sendToSession: (message) => {
@@ -58,6 +64,13 @@ const api: MaptoolApi = {
     ) as Promise<ImportResult>,
   cancelMapImport: () => ipcRenderer.invoke(IpcChannel.CancelMapImport) as Promise<void>,
   onMapImportProgress: (listener) => subscribe<number>(IpcChannel.MapImportProgress, listener),
+
+  printSheet: (html, fileName) =>
+    ipcRenderer.invoke(IpcChannel.PrintSheet, html, fileName) as Promise<boolean>,
+  savePdf: (data, fileName) =>
+    ipcRenderer.invoke(IpcChannel.SavePdf, data, fileName) as Promise<boolean>,
+  fetchPortrait: (url) =>
+    ipcRenderer.invoke(IpcChannel.FetchPortrait, url) as Promise<ArrayBuffer | undefined>,
 };
 
 contextBridge.exposeInMainWorld('maptool', api);

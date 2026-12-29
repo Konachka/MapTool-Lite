@@ -5,6 +5,7 @@ import type {
   OpenResult,
   RestorePoint,
   SessionStatus,
+  TransferResult,
 } from './campaigns';
 import type { ClientMessage, ServerMessage } from './game/protocol';
 import type { ImportResult } from './maps';
@@ -18,6 +19,10 @@ export const IpcChannel = {
   CreateCampaign: 'campaigns:create',
   OpenCampaign: 'campaigns:open',
   DeleteCampaign: 'campaigns:delete',
+  ExportCampaign: 'campaigns:export',
+  ImportCampaign: 'campaigns:import',
+  CancelTransfer: 'campaigns:cancel-transfer',
+  TransferProgress: 'campaigns:transfer-progress',
 
   JoinGame: 'session:join',
   LeaveGame: 'session:leave',
@@ -35,6 +40,10 @@ export const IpcChannel = {
   ImportMapFile: 'maps:import-file',
   CancelMapImport: 'maps:cancel-import',
   MapImportProgress: 'maps:import-progress',
+
+  PrintSheet: 'files:print-sheet',
+  SavePdf: 'files:save-pdf',
+  FetchPortrait: 'files:fetch-portrait',
 } as const;
 
 export interface Bootstrap {
@@ -52,6 +61,11 @@ export interface MaptoolApi {
   /** Starts the game; the state arrives through `onSessionMessage`. */
   readonly openCampaign: (id: string) => Promise<OpenResult>;
   readonly deleteCampaign: (id: string) => Promise<void>;
+  /** Asks where to write the running game and packs it into one file. */
+  readonly exportCampaign: () => Promise<TransferResult>;
+  readonly importCampaign: () => Promise<TransferResult>;
+  readonly cancelTransfer: () => Promise<void>;
+  readonly onTransferProgress: (listener: (fraction: number) => void) => () => void;
 
   /** Returns false when the address makes no sense; everything else arrives as a status. */
   readonly joinGame: (request: JoinRequest) => Promise<boolean>;
@@ -73,4 +87,10 @@ export interface MaptoolApi {
   readonly cancelMapImport: () => Promise<void>;
   /** `listener` receives a fraction from 0 to 1. Returns the function that unsubscribes. */
   readonly onMapImportProgress: (listener: (fraction: number) => void) => () => void;
+
+  /** Asks where to write a sheet and prints it; false when the user changed their mind. */
+  readonly printSheet: (html: string, fileName: string) => Promise<boolean>;
+  readonly savePdf: (data: ArrayBuffer, fileName: string) => Promise<boolean>;
+  /** Downloads a portrait from Long Story Short; undefined when it cannot be had. */
+  readonly fetchPortrait: (url: string) => Promise<ArrayBuffer | undefined>;
 }
