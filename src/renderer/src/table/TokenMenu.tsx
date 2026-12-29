@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
 import type { User } from '@shared/game/apply-command';
-import { tokenHitPoints, type GameState, type Token } from '@shared/game/state';
+import { activeBattle, tokenHitPoints, type GameState, type Token } from '@shared/game/state';
 import type { Point } from '@shared/geometry';
 import { CONDITIONS, type Condition } from '@shared/rules/conditions';
 import type { Translate } from '../App';
@@ -20,6 +20,9 @@ interface TokenMenuProps {
   readonly onOpenSheet: () => void;
   readonly onProperties: () => void;
   readonly onDuplicate: () => void;
+  readonly onOpenCreature: () => void;
+  /** Turns the token into a creature of the library. */
+  readonly onKeepCreature: () => void;
 }
 
 const SCREEN_MARGIN = 8;
@@ -39,10 +42,13 @@ export function TokenMenu({
   onOpenSheet,
   onProperties,
   onDuplicate,
+  onOpenCreature,
+  onKeepCreature,
 }: TokenMenuProps): ReactElement | null {
   const ref = useRef<HTMLDivElement>(null);
   const isMaster = user.role === 'master';
   const canEdit = isMaster || token.ownerId === user.id;
+  const isFighting = activeBattle(state)?.entries.some(({ tokenId }) => tokenId === token.id);
   const hitPoints = tokenHitPoints(state, token);
 
   useLayoutEffect(() => {
@@ -139,6 +145,28 @@ export function TokenMenu({
         </button>
         {isMaster && (
           <>
+            {token.creatureId ? (
+              <button type="button" onClick={run(onOpenCreature)}>
+                {t('creature.card')}
+              </button>
+            ) : (
+              !token.characterId && (
+                <button type="button" onClick={run(onKeepCreature)}>
+                  {t('creature.toLibrary')}
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              onClick={run(() => {
+                client.run({
+                  type: isFighting ? 'battle.leave' : 'battle.join',
+                  tokenIds: [...ids],
+                });
+              })}
+            >
+              {t(isFighting ? 'battle.leave' : 'battle.join')}
+            </button>
             <button
               type="button"
               onClick={run(() => {

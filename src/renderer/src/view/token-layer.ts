@@ -9,6 +9,8 @@ import { createTokenTexture, lookKey } from './token-texture';
 export interface TokenModel {
   readonly token: Token;
   readonly hitPoints: HitPoints | null;
+  /** It is this one's turn in the battle. */
+  readonly isActing: boolean;
   /** Ready to show, in the language of the interface. */
   readonly conditions: string;
 }
@@ -35,6 +37,8 @@ const LABEL_GAP = 3;
 /** On screen; a smaller token shows only its picture. */
 const SMALLEST_LABELLED = 34;
 const SELECTION_COLOR = '#ffffff';
+const TURN_COLOR = '#f2c14e';
+const TURN_WIDTH = 5;
 const DANGER_COLOR = '#d0432f';
 const HEALTH_COLORS = [
   [0.5, '#58b368'],
@@ -197,11 +201,17 @@ export class TokenLayer {
     marks.clear();
     if (isDead) this.#drawCross(marks, side);
     if (hitPoints && onScreen >= SMALLEST_LABELLED) drawHealth(marks, hitPoints, side, scale);
+    if (model.isActing) {
+      drawOutline(marks, token, side / 2 + (2 + TURN_WIDTH) / scale).stroke({
+        width: TURN_WIDTH / scale,
+        color: TURN_COLOR,
+      });
+    }
     if (this.#selected.has(token.id)) {
-      const radius = side / 2 + 2 / scale;
-      if (token.shape === 'circle') marks.circle(0, 0, radius);
-      else marks.rect(-radius, -radius, 2 * radius, 2 * radius);
-      marks.stroke({ width: 2.5 / scale, color: SELECTION_COLOR });
+      drawOutline(marks, token, side / 2 + 2 / scale).stroke({
+        width: 2.5 / scale,
+        color: SELECTION_COLOR,
+      });
     }
   }
 
@@ -215,6 +225,11 @@ export class TokenLayer {
       .stroke({ width: side * 0.07, color: DANGER_COLOR, cap: 'round' });
   }
 }
+
+const drawOutline = (marks: Graphics, { shape }: Token, radius: number): Graphics =>
+  shape === 'circle'
+    ? marks.circle(0, 0, radius)
+    : marks.rect(-radius, -radius, 2 * radius, 2 * radius);
 
 const release = async (texture: Promise<Texture>): Promise<void> => {
   try {

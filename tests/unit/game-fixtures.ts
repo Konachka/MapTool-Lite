@@ -33,6 +33,7 @@ export const newToken = (id: string, fields: Partial<Token> = {}): NewToken => (
   rotation: 0,
   ownerId: null,
   characterId: null,
+  creatureId: null,
   hitPoints: { current: 7, max: 7, temporary: 0 },
   conditions: [],
   hidden: false,

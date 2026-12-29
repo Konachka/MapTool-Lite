@@ -121,10 +121,33 @@ describe('campaign on disk', () => {
     const store = CampaignStore.create(path, tavern());
     store.close();
     const database = new DatabaseSync(path);
-    database.exec(`UPDATE meta SET value = '2' WHERE key = 'format'`);
+    database.exec(`UPDATE meta SET value = '99' WHERE key = 'format'`);
     database.close();
     expect(() => CampaignStore.open(path)).toThrow(
       expect.objectContaining({ reason: 'newerVersion' }) as CampaignStoreError, // as above
     );
+  });
+
+  test('opens a campaign from before creatures and battles, and marks it as new', () => {
+    const added = ['creatures', 'battle', 'creatureId'];
+    const old = JSON.stringify(tavern(), (key, value: unknown) =>
+      added.includes(key) ? undefined : value,
+    );
+    expect(old).not.toContain('creature');
+    CampaignStore.create(path, tavern()).close();
+    const database = new DatabaseSync(path);
+    database.exec("UPDATE meta SET value = '1' WHERE key = 'format'");
+    database.prepare('UPDATE snapshot SET state = ?').run(old);
+    database.close();
+
+    const opened = CampaignStore.open(path);
+    expect(opened.recovered).toBe(false);
+    expect(opened.state).toEqual(tavern());
+    opened.store.close();
+    const check = new DatabaseSync(path);
+    expect(check.prepare("SELECT value FROM meta WHERE key = 'format'").get()).toEqual({
+      value: '2',
+    });
+    check.close();
   });
 });

@@ -334,7 +334,7 @@ describe('campaign archive', () => {
   });
 
   test('tells a newer version, another kind of file and a broken download apart', async () => {
-    const newer = JSON.stringify({ format: 'mtlite', version: 2 });
+    const newer = JSON.stringify({ format: 'mtlite', version: 99 });
     await writeZip(archive, { 'manifest.json': newer, 'music/theme.ogg': 'new in version 2' });
     await expect(importCampaign(archive, target)).rejects.toMatchObject({ reason: 'newerVersion' });
 

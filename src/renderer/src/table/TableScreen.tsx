@@ -7,15 +7,27 @@ import {
   type ReactElement,
 } from 'react';
 import type { User } from '@shared/game/apply-command';
-import { activeScene, type Character, type GameState, type Token } from '@shared/game/state';
+import {
+  activeBattle,
+  activeScene,
+  type Character,
+  type Creature,
+  type GameState,
+  type Token,
+} from '@shared/game/state';
 import type { Point } from '@shared/geometry';
 import { gridFromOutline } from '@shared/grid';
 import type { Settings } from '@shared/settings';
 import type { Translate } from '../App';
+import { CreatureLibrary, type Placement } from '../creatures/CreatureLibrary';
+import { CreatureWindow } from '../creatures/CreatureWindow';
+import { newCreature } from '../creatures/srd';
 import type { GameClient } from '../game/game-client';
 import { TokenImageDialog } from '../token-image/TokenImageDialog';
 import { pickFile } from '../ui';
 import type { MapView } from '../view/map-view';
+import { BattleBar } from './BattleBar';
+import { BattlePanel } from './BattlePanel';
 import { CharactersPanel } from './CharactersPanel';
 import { DiceTray, type RollRequest } from './DiceTray';
 import { EdgePanel } from './EdgePanel';
@@ -23,7 +35,13 @@ import { FogOptions } from './FogOptions';
 import { GridPanel } from './GridPanel';
 import { JournalPanel } from './JournalPanel';
 import { MapCanvas } from './MapCanvas';
-import { characterToken, copyToken, DEFAULT_FRAME_COLOR, newToken } from './new-token';
+import {
+  characterToken,
+  copyToken,
+  creatureTokens,
+  DEFAULT_FRAME_COLOR,
+  newToken,
+} from './new-token';
 import { DoorNotices, FailureNotice, RollNotices } from './Notices';
 import { PdfWindow, type OpenPdf } from './PdfWindow';
 import { PlayersDialog } from './PlayersDialog';
@@ -61,13 +79,24 @@ interface TableProps extends TableScreenProps {
   readonly user: User;
 }
 
-type Tab = 'scenes' | 'tokens' | 'characters' | 'journal';
-type Dialog = 'players' | 'saves';
+type Tab = 'scenes' | 'tokens' | 'characters' | 'battle' | 'journal';
+type Dialog = 'players' | 'saves' | 'creatures';
 /** What the picture chosen in the dialog is for. */
-type ImageTarget = { readonly kind: 'new' } | { readonly kind: 'token'; readonly token: Token };
+type ImageTarget =
+  | { readonly kind: 'new' }
+  | { readonly kind: 'token'; readonly token: Token }
+  | { readonly kind: 'creature'; readonly creature: Creature };
 
-const MASTER_TABS = ['scenes', 'tokens', 'characters', 'journal'] as const;
-const PLAYER_TABS = ['characters', 'tokens', 'journal'] as const;
+/** The look the picture dialog starts with. */
+const lookOf = (target: ImageTarget): Pick<Token, 'shape' | 'frameColor'> => {
+  if (target.kind === 'token') return target.token;
+  return target.kind === 'creature'
+    ? target.creature
+    : { shape: 'circle', frameColor: DEFAULT_FRAME_COLOR };
+};
+
+const MASTER_TABS = ['scenes', 'tokens', 'characters', 'battle', 'journal'] as const;
+const PLAYER_TABS = ['characters', 'battle', 'tokens', 'journal'] as const;
 const MASTER_TOOLS = ['select', 'ruler', 'pointer', 'fog'] as const;
 const PLAYER_TOOLS = ['select', 'ruler', 'pointer'] as const;
 const IMAGE_TYPES = 'image/png,image/jpeg,image/webp';
@@ -95,6 +124,7 @@ function Table({
   const [menu, setMenu] = useState<{ readonly tokenId: string; readonly at: Point }>();
   const [editedId, setEditedId] = useState<string>();
   const [sheetId, setSheetId] = useState<string>();
+  const [creatureId, setCreatureId] = useState<string>();
   const [fogBrush, setFogBrush] = useState<FogBrush>({
     operation: 'reveal',
     kind: 'brush',
@@ -118,10 +148,13 @@ function Table({
   const menuToken = menu && state.tokens[menu.tokenId];
   const editedToken = editedId === undefined ? undefined : state.tokens[editedId];
   const openCharacter = sheetId === undefined ? undefined : state.characters[sheetId];
+  const openCreature = creatureId === undefined ? undefined : state.creatures[creatureId];
+  const battle = activeBattle(state);
   const isOutlining = tool === 'cell' && Boolean(scene);
 
   const openToken = (token: Token): void => {
     if (token.characterId && state.characters[token.characterId]) setSheetId(token.characterId);
+    else if (token.creatureId && state.creatures[token.creatureId]) setCreatureId(token.creatureId);
     else if (isMaster || token.ownerId === user.id) setEditedId(token.id);
   };
   const applyOutline = (from: Point, to: Point): void => {
@@ -159,6 +192,31 @@ function Table({
   const placeCharacter = (character: Character): void => {
     if (scene) addTokens([characterToken(scene, center(), character)]);
   };
+  const placeCreature = (creature: Creature, { count, hidden, fight }: Placement): void => {
+    if (!scene) return;
+    const tokens = creatureTokens(state, scene, center(), creature, { count, hidden });
+    client.run({ type: 'token.create', creature, tokens: [...tokens] });
+    if (fight) client.run({ type: 'battle.join', tokenIds: tokens.map(({ id }) => id) });
+    setSelected(new Set(tokens.map(({ id }) => id)));
+    setDialog(undefined);
+  };
+  const keepCreature = ({
+    name,
+    imageId,
+    shape,
+    frameColor,
+    size,
+    hitPoints,
+    notes,
+  }: Token): void => {
+    const creature = {
+      ...newCreature(name),
+      ...{ imageId, shape, frameColor, size, notes },
+      ...(hitPoints?.max ? { hitPoints: hitPoints.max } : {}),
+    };
+    client.run({ type: 'creature.save', creature });
+    setDialog('creatures');
+  };
   const choosePicture = (target: ImageTarget): void => {
     pickFile(IMAGE_TYPES, (file) => {
       setPicture({ file, target });
@@ -176,6 +234,9 @@ function Table({
       if (target.kind === 'token') {
         const patch = { imageId, shape, frameColor };
         client.run({ type: 'token.update', ids: [target.token.id], patch });
+      } else if (target.kind === 'creature') {
+        const creature = { ...target.creature, imageId, shape, frameColor };
+        client.run({ type: 'creature.save', creature });
       } else if (scene) {
         addTokens([newToken(scene, center(), { name: nameOf(file), imageId, shape, frameColor })]);
       }
@@ -211,6 +272,7 @@ function Table({
   return (
     <div
       className="table"
+      data-battle={Boolean(battle)}
       onDragOver={(event) => {
         event.preventDefault();
       }}
@@ -230,6 +292,16 @@ function Table({
             scene={scene}
             brush={fogBrush}
             onBrushChange={setFogBrush}
+          />
+        )}
+        {battle && (
+          <BattleBar
+            t={t}
+            client={client}
+            state={state}
+            user={user}
+            battle={battle}
+            onFind={find}
           />
         )}
         {!scene && (
@@ -403,6 +475,9 @@ function Table({
               scene={scene}
               selection={selection}
               isMaster={isMaster}
+              onOpenLibrary={() => {
+                setDialog('creatures');
+              }}
               onAddWithImage={() => {
                 choosePicture({ kind: 'new' });
               }}
@@ -427,6 +502,16 @@ function Table({
               scene={scene}
               onOpen={setSheetId}
               onPlace={placeCharacter}
+            />
+          )}
+          {tab === 'battle' && (
+            <BattlePanel
+              t={t}
+              client={client}
+              state={state}
+              user={user}
+              scene={scene}
+              selection={selection}
             />
           )}
           {tab === 'journal' && <JournalPanel t={t} language={language} rolls={state.rolls} />}
@@ -464,6 +549,17 @@ function Table({
           }}
         />
       )}
+      {openCreature && isMaster && (
+        <CreatureWindow
+          t={t}
+          language={language}
+          creature={openCreature}
+          onRoll={roll}
+          onClose={() => {
+            setCreatureId(undefined);
+          }}
+        />
+      )}
       {menu && menuToken && (
         <TokenMenu
           t={t}
@@ -485,6 +581,12 @@ function Table({
           onDuplicate={() => {
             duplicate([...selection]);
           }}
+          onOpenCreature={() => {
+            openToken(menuToken);
+          }}
+          onKeepCreature={() => {
+            keepCreature(menuToken);
+          }}
         />
       )}
       {editedToken && (
@@ -505,14 +607,28 @@ function Table({
           }}
         />
       )}
+      {dialog === 'creatures' && (
+        <CreatureLibrary
+          t={t}
+          language={language}
+          client={client}
+          state={state}
+          canPlace={Boolean(scene)}
+          onPlace={placeCreature}
+          onPicture={(creature) => {
+            choosePicture({ kind: 'creature', creature });
+          }}
+          onClose={() => {
+            setDialog(undefined);
+          }}
+        />
+      )}
       {picture && (
         <TokenImageDialog
           t={t}
           file={picture.file}
-          initialShape={picture.target.kind === 'token' ? picture.target.token.shape : 'circle'}
-          initialFrameColor={
-            picture.target.kind === 'token' ? picture.target.token.frameColor : DEFAULT_FRAME_COLOR
-          }
+          initialShape={lookOf(picture.target).shape}
+          initialFrameColor={lookOf(picture.target).frameColor}
           onCancel={() => {
             setPicture(undefined);
           }}

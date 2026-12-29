@@ -6,6 +6,7 @@ directories:
 files:
   - out/**
   - package.json
+  - licenses/**
 # Native image library: its binaries cannot be loaded from inside the archive.
 asarUnpack:
   - node_modules/sharp/**

@@ -1,3 +1,4 @@
+import { battleEn, battleRu } from './battle';
 import { commonEn, commonRu } from './common';
 import { tableEn, tableRu } from './table';
 import { diceEn, diceRu } from './dice';
@@ -18,6 +19,7 @@ export const LANGUAGE_NAMES = {
 const ru = {
   ...commonRu,
   ...tableRu,
+  ...battleRu,
   ...diceRu,
   ...sheetRu,
   ...pdfRu,
@@ -29,6 +31,7 @@ export type MessageKey = keyof typeof ru;
 const en = {
   ...commonEn,
   ...tableEn,
+  ...battleEn,
   ...diceEn,
   ...sheetEn,
   ...pdfEn,

@@ -4,7 +4,8 @@ import type { CampaignProblem, RestorePoint } from '@shared/campaigns';
 import { applyChanges, ChangeSchema, type Change } from '@shared/game/changes';
 import { CAMPAIGN_KEY, GameStateSchema, type GameState } from '@shared/game/state';
 
-export const CAMPAIGN_FORMAT = 1;
+/** 2 added the library of creatures and the battle; their defaults are all the migration needed. */
+export const CAMPAIGN_FORMAT = 2;
 
 export class CampaignStoreError extends Error {
   override readonly name = 'CampaignStoreError';
@@ -131,6 +132,8 @@ export class CampaignStore {
       const state = latest ?? store.#attempt(() => store.#readNewestPoint());
       if (!state) throw new CampaignStoreError('damaged');
       if (!latest) store.#writeSnapshot(state);
+      // From here on the file may hold what an older version would not understand.
+      store.#writeMeta('format', String(CAMPAIGN_FORMAT));
       return { store, state, recovered: !latest };
     } catch (error) {
       store.close();

@@ -289,6 +289,10 @@ function adaptState(state: GameState, images: ReadonlySet<string>): GameState {
   return {
     ...state,
     tokens: mapTable(state.tokens, (token) => ({ ...token, imageId: known(token.imageId) })),
+    creatures: mapTable(state.creatures, (creature) => ({
+      ...creature,
+      imageId: known(creature.imageId),
+    })),
     characters: mapTable(state.characters, (character) => ({
       ...character,
       portraitId: known(character.portraitId),

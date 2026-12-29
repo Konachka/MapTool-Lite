@@ -1,7 +1,7 @@
 {
   "name": "maptool-lite",
   "productName": "MapTool Lite",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Лёгкий виртуальный стол для D&D 5e",
   "author": "Konachka",
   "private": true,

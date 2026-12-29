@@ -1,6 +1,7 @@
 import type { User } from '@shared/game/apply-command';
 import { sceneFog } from '@shared/game/fog';
 import {
+  activeBattle,
   activeScene,
   tokenHitPoints,
   type GameState,
@@ -20,12 +21,14 @@ export const sceneTokens = (state: GameState, scene: Scene): readonly Token[] =>
 export function sceneModel(state: GameState, user: User, t: Translate): SceneModel | undefined {
   const scene = activeScene(state);
   if (!scene) return undefined;
+  const turnId = activeBattle(state)?.turnId;
   return {
     scene,
     fog: sceneFog(state, scene.id),
     isMaster: user.role === 'master',
     tokens: sceneTokens(state, scene).map((token) => ({
       token,
+      isActing: token.id === turnId,
       hitPoints: tokenHitPoints(state, token),
       conditions: token.conditions.map((condition) => t(`sheet.condition.${condition}`)).join(', '),
     })),

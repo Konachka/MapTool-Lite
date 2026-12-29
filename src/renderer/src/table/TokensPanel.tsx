@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react';
-import { assetUrl } from '@shared/assets';
 import type { GameState, Scene, Token } from '@shared/game/state';
 import type { Translate } from '../App';
 import { sceneTokens } from './table-model';
+import { TokenPicture } from './TokenPicture';
 
 interface TokensPanelProps {
   readonly t: Translate;
@@ -10,6 +10,7 @@ interface TokensPanelProps {
   readonly scene: Scene | undefined;
   readonly selection: ReadonlySet<string>;
   readonly isMaster: boolean;
+  readonly onOpenLibrary: () => void;
   readonly onAddWithImage: () => void;
   readonly onAddPlain: () => void;
   /** Places another one with the look of a token met before. */
@@ -19,31 +20,13 @@ interface TokensPanelProps {
 
 const REUSABLE = 24;
 
-const TokenPicture = ({ token }: { readonly token: Token }): ReactElement =>
-  token.imageId ? (
-    <img
-      className="token-picture"
-      data-shape={token.shape}
-      style={{ borderColor: token.frameColor }}
-      src={assetUrl({ kind: 'image', imageId: token.imageId })}
-      alt=""
-    />
-  ) : (
-    <span
-      className="token-picture"
-      data-shape={token.shape}
-      style={{ borderColor: token.frameColor }}
-    >
-      {Array.from(token.name)[0] ?? '?'}
-    </span>
-  );
-
 export function TokensPanel({
   t,
   state,
   scene,
   selection,
   isMaster,
+  onOpenLibrary,
   onAddWithImage,
   onAddPlain,
   onReuse,
@@ -63,7 +46,10 @@ export function TokensPanel({
     <section className="panel-section">
       {isMaster && (
         <>
-          <button type="button" className="primary" disabled={!scene} onClick={onAddWithImage}>
+          <button type="button" className="primary" onClick={onOpenLibrary}>
+            {t('creatures.open')}
+          </button>
+          <button type="button" disabled={!scene} onClick={onAddWithImage}>
             {t('tokens.add')}
           </button>
           <button type="button" disabled={!scene} onClick={onAddPlain}>

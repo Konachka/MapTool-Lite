@@ -1,11 +1,15 @@
 import { z } from 'zod';
 import { GridSchema } from '../grid';
 import { CharacterSheetSchema } from '../rules/character';
+import { CONDITIONS } from '../rules/conditions';
 import { ROLL_MODES } from '../rules/dice';
 import {
+  BattleSchema,
   CharacterSchema,
+  CreatureSchema,
   FogShapeSchema,
   IdSchema,
+  MOST_ROUNDS,
   PointSchema,
   SceneSchema,
   TokenSchema,
@@ -23,6 +27,7 @@ export const TokenPatchSchema = TokenSchema.omit({
   sceneId: true,
   x: true,
   y: true,
+  creatureId: true,
 }).partial();
 export type TokenPatch = Readonly<z.infer<typeof TokenPatchSchema>>;
 
@@ -40,6 +45,8 @@ export const CommandSchema = z.discriminatedUnion('type', [
 
   z.object({
     type: z.literal('token.create'),
+    /** Joins the library of the campaign together with its first token. */
+    creature: CreatureSchema.optional(),
     tokens: z
       .array(TokenSchema.omit({ order: true }))
       .min(1)
@@ -85,6 +92,35 @@ export const CommandSchema = z.discriminatedUnion('type', [
     portraitId: CharacterSchema.shape.portraitId,
   }),
   z.object({ type: z.literal('character.delete'), id: IdSchema }),
+
+  z.object({ type: z.literal('creature.save'), creature: CreatureSchema }),
+  z.object({ type: z.literal('creature.delete'), id: IdSchema }),
+
+  /** Starts a battle when there is none on the open map. */
+  z.object({ type: z.literal('battle.join'), tokenIds: Ids }),
+  z.object({ type: z.literal('battle.leave'), tokenIds: Ids }),
+  z.object({
+    type: z.literal('battle.roll'),
+    /** Of the roll that goes to the journal. */
+    id: IdSchema,
+    tokenId: IdSchema,
+    label: Name,
+    mode: z.enum(ROLL_MODES),
+  }),
+  z.object({
+    type: z.literal('battle.setInitiative'),
+    tokenId: IdSchema,
+    initiative: BattleSchema.shape.entries.element.shape.initiative,
+  }),
+  z.object({ type: z.literal('battle.next') }),
+  z.object({ type: z.literal('battle.turn'), tokenId: IdSchema }),
+  z.object({
+    type: z.literal('battle.effect'),
+    tokenId: IdSchema,
+    condition: z.enum(CONDITIONS),
+    rounds: z.int().min(1).max(MOST_ROUNDS),
+  }),
+  z.object({ type: z.literal('battle.end') }),
 
   z.object({
     type: z.literal('dice.roll'),
