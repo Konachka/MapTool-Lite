@@ -1,44 +1,21 @@
-name: Build
-
+name: Diag
 on:
   push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-
+    branches: [diag-windows]
 permissions:
   contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: npm run test:e2e
-      - run: npm run dist:win
-      # Native image code is packaged differently from the development build, so test the result too.
-      - run: npx playwright test
+      - run: npm ci && npm run build && npx install-electron
+        shell: bash
+      - run: npx playwright test map -g imports
         env:
-          MAPTOOL_EXECUTABLE: dist/win-unpacked/MapTool Lite.exe
-      - uses: actions/upload-artifact@v7
-        with:
-          name: MapTool-Lite-Setup
-          path: dist/*.exe
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: test-results
-          path: test-results
-          if-no-files-found: ignore
+          DEBUG: pw:api,pw:browser
