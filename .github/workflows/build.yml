@@ -27,8 +27,18 @@ jobs:
       - run: npm run check
       - run: npm run test:e2e
       - run: npm run dist:win
+      # Native image code is packaged differently from the development build, so test the result too.
+      - run: npx playwright test
+        env:
+          MAPTOOL_EXECUTABLE: dist/win-unpacked/MapTool Lite.exe
       - uses: actions/upload-artifact@v7
         with:
           name: MapTool-Lite-Setup
           path: dist/*.exe
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results
+          path: test-results
+          if-no-files-found: ignore

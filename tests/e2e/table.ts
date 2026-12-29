@@ -1,0 +1,78 @@
+import { expect, type ElectronApplication, type Page } from '@playwright/test';
+
+export const answerFileDialog = (app: ElectronApplication, path: string): Promise<void> =>
+  app.evaluate(({ dialog }, filePath) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [filePath] });
+  }, path);
+
+export const canvasOf = (page: Page): ReturnType<Page['getByTestId']> =>
+  page.getByTestId('map-canvas');
+
+type Side = 'left' | 'right' | 'bottom';
+
+/** Panels hide at the edges of the window until the mouse gets there. */
+export const openPanel = (page: Page, side: Side): Promise<void> =>
+  page.locator(`.edge[data-side="${side}"]`).hover();
+
+export const isOnScreen = (page: Page, side: Side): Promise<boolean> =>
+  page.locator(`.edge[data-side="${side}"] .edge-content`).evaluate((panel) => {
+    const { left, right, top } = panel.getBoundingClientRect();
+    return right > 0 && left < window.innerWidth && top < window.innerHeight;
+  });
+
+/** Moves to the map and waits, because a closing panel still covers part of it for a moment. */
+export async function leavePanels(page: Page): Promise<void> {
+  await page.mouse.move(500, 300);
+  await expect.poll(() => isOnScreen(page, 'right')).toBe(false);
+  await expect.poll(() => isOnScreen(page, 'left')).toBe(false);
+  await expect.poll(() => isOnScreen(page, 'bottom')).toBe(false);
+}
+
+export async function openTab(page: Page, name: string): Promise<void> {
+  await openPanel(page, 'right');
+  await page.getByRole('tab', { name }).click();
+}
+
+export async function createCampaign(page: Page, name: string): Promise<void> {
+  await page.getByText('Играть Мастером').click();
+  await page.getByLabel('Название новой кампании').fill(name);
+  await page.getByRole('button', { name: 'Создать' }).click();
+}
+
+export async function pick(page: Page, button: string, file: string): Promise<void> {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: button }).click();
+  await (await chooser).setFiles(file);
+}
+
+/** Where a point of the map is in the window right now. */
+export async function toScreen(page: Page, x: number, y: number): Promise<[number, number]> {
+  const canvas = canvasOf(page);
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('The map canvas is not on screen');
+  const [scale, centerX, centerY] = await canvas.evaluate((host: HTMLElement) =>
+    [host.dataset['scale'], host.dataset['centerX'], host.dataset['centerY']].map(Number),
+  );
+  if (!scale || centerX === undefined || centerY === undefined) throw new Error('No view yet');
+  return [
+    box.x + box.width / 2 + (x - centerX) * scale,
+    box.y + box.height / 2 + (y - centerY) * scale,
+  ];
+}
+
+export const hoverAt = async (page: Page, x: number, y: number): Promise<string | null> => {
+  await page.mouse.move(...(await toScreen(page, x + 1, y)));
+  await page.mouse.move(...(await toScreen(page, x, y)));
+  return canvasOf(page).getAttribute('data-hover');
+};
+
+export async function drag(
+  page: Page,
+  from: [number, number],
+  to: [number, number],
+): Promise<void> {
+  await page.mouse.move(...(await toScreen(page, ...from)));
+  await page.mouse.down();
+  await page.mouse.move(...(await toScreen(page, ...to)), { steps: 8 });
+  await page.mouse.up();
+}

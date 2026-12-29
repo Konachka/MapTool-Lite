@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { BrowserWindow } from 'electron';
+import { app, BrowserWindow } from 'electron';
 
 const WINDOW_SIZE = { width: 1280, height: 800, minWidth: 960, minHeight: 600 } as const;
 const BACKGROUND = '#18211f';
@@ -10,6 +10,8 @@ export async function createMainWindow(): Promise<BrowserWindow> {
     show: false,
     backgroundColor: BACKGROUND,
     autoHideMenuBar: true,
+    // An installed application takes the icon from its own .exe.
+    ...(app.isPackaged ? {} : { icon: join(import.meta.dirname, '../../build/icon.png') }),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,

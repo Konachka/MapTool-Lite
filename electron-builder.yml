@@ -6,6 +6,10 @@ directories:
 files:
   - out/**
   - package.json
+# Native image library: its binaries cannot be loaded from inside the archive.
+asarUnpack:
+  - node_modules/sharp/**
+  - node_modules/@img/**
 electronLanguages: [ru, en-US]
 win:
   target: nsis
