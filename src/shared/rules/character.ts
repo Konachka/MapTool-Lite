@@ -164,7 +164,7 @@ export interface DerivedStats {
   readonly spellSaveDifficulty: number | undefined;
 }
 
-const SHIELD_BONUS = 2;
+export const SHIELD_BONUS = 2;
 const PASSIVE_BASE = 10;
 const SPELL_SAVE_BASE = 8;
 
