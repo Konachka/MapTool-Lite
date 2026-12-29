@@ -115,6 +115,10 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await expect.poll(async () => Math.abs(Number(await size.inputValue()) - 300)).toBeLessThan(5);
 
     await size.fill('100');
+    // A field being edited keeps its panel open even when the mouse has wandered off.
+    await page.mouse.move(500, 300);
+    await page.waitForTimeout(800);
+    expect(await isOnScreen(page, 'right')).toBe(true);
     await page.getByLabel('Сдвиг по горизонтали, px').fill('30');
     await page.getByLabel('Сдвиг по вертикали, px').fill('30');
     await test.step('grid is fitted', () => page.screenshot({ path: 'test-results/map-grid.png' }));

@@ -217,6 +217,7 @@ input {
 
 .edge:hover .edge-content,
 .edge:has(:focus-visible) .edge-content,
+.edge:has(input:is([type='number'], [type='color']):focus) .edge-content,
 .edge[data-pinned='true'] .edge-content {
   transform: none;
   box-shadow: 0 0 24px rgb(0 0 0 / 50%);
