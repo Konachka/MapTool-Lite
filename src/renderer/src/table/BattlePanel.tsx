@@ -49,6 +49,18 @@ export function BattlePanel({
   return (
     <section className="panel-section">
       {!battle && <p className="hint">{t(isMaster ? 'battle.emptyMaster' : 'battle.empty')}</p>}
+      {battle && isMaster && (
+        // Also here, because in a small window the panel covers the one above the map.
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            client.run({ type: 'battle.next' });
+          }}
+        >
+          {t(battle.round ? 'battle.next' : 'battle.begin')}
+        </button>
+      )}
       {battle && (
         <ul className="battle-list">
           {fightersOf(state, battle).map((fighter) => (

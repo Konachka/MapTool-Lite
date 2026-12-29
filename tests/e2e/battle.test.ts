@@ -95,7 +95,7 @@ test('monsters from the library fight a player in turns', async () => {
     await hero.getByLabel('Ходов').fill('1');
     await hero.getByRole('button', { name: 'Наложить' }).click();
     await master.screenshot({ path: 'test-results/b-panel.png' });
-    await master.locator('.battle-bar').getByRole('button', { name: 'Начать бой' }).click();
+    await master.getByRole('tabpanel').getByRole('button', { name: 'Начать бой' }).click();
     await expect(player.getByText('Ваш ход!')).toBeVisible();
     await player.waitForTimeout(400);
     await player.screenshot({ path: 'test-results/b-player.png' });
@@ -111,6 +111,7 @@ test('monsters from the library fight a player in turns', async () => {
     await master.screenshot({ path: 'test-results/b-card.png' });
     await card.getByRole('button', { name: 'Закрыть' }).click();
 
+    await leavePanels(master);
     const next = master.locator('.battle-bar').getByRole('button', { name: 'Следующий ход' });
     await next.click();
     await expect(player.getByText('Ваш ход!')).toBeHidden();
