@@ -48,7 +48,7 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     const canvas = canvasOf(page);
     await expect(canvas).toHaveAttribute('data-pending', '0');
     await expect(canvas).toHaveAttribute('data-level', '11');
-    await page.screenshot({ path: 'test-results/map-fit.png' });
+    await test.step('map is shown', () => page.screenshot({ path: 'test-results/map-fit.png' }));
 
     const box = await canvas.boundingBox();
     if (!box) throw new Error('The map canvas is not on screen');
@@ -61,7 +61,8 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await page.mouse.move(box.x + 100, box.y + 100, { steps: 10 });
     await page.mouse.up();
     await expect(canvas).toHaveAttribute('data-pending', '0');
-    await page.screenshot({ path: 'test-results/map-close.png' });
+    await test.step('zoomed and panned', () =>
+      page.screenshot({ path: 'test-results/map-close.png' }));
 
     await page.getByRole('button', { name: 'Показать всё' }).click();
     await page.getByRole('button', { name: 'Обвести клетку' }).click();
@@ -81,9 +82,9 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await size.fill('100');
     await page.getByLabel('Сдвиг по горизонтали, px').fill('30');
     await page.getByLabel('Сдвиг по вертикали, px').fill('30');
-    await page.screenshot({ path: 'test-results/map-grid.png' });
+    await test.step('grid is fitted', () => page.screenshot({ path: 'test-results/map-grid.png' }));
     expect(problems).toEqual([]);
-    await first.close();
+    await test.step('first run closes', () => first.close());
 
     const second = await launch(userData);
     const reopened = await second.firstWindow();
@@ -91,7 +92,7 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await expect(reopened.getByLabel('Размер клетки, px')).toHaveValue('100');
     await expect(reopened.getByLabel('Сдвиг по вертикали, px')).toHaveValue('30');
     await expect(canvasOf(reopened)).toHaveAttribute('data-pending', '0');
-    await second.close();
+    await test.step('second run closes', () => second.close());
   });
 });
 
