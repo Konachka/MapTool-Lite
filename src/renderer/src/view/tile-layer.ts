@@ -1,7 +1,8 @@
 import { Container, Sprite, Texture } from 'pixi.js';
 import type { Camera } from '@shared/camera';
+import { assetUrl } from '@shared/assets';
 import type { Size } from '@shared/geometry';
-import { tileUrl, type MapInfo } from '@shared/maps';
+
 import {
   baseLevelOf,
   computeVisibleTiles,
@@ -37,6 +38,10 @@ async function loadBitmap(url: string, signal: AbortSignal): Promise<ImageBitmap
   return createImageBitmap(await response.blob());
 }
 
+export interface TiledMap extends Size {
+  readonly mapId: string;
+}
+
 /** Draws the part of one map that the camera sees and keeps the rest out of memory. */
 export class TileLayer {
   readonly container = new Container({ sortableChildren: true });
@@ -50,7 +55,7 @@ export class TileLayer {
   #destroyed = false;
 
   constructor(
-    private readonly map: MapInfo,
+    private readonly map: TiledMap,
     private readonly onChange: () => void,
   ) {}
 
@@ -85,6 +90,11 @@ export class TileLayer {
     this.#loadNext();
   }
 
+  /** After the fog has moved, tiles that the host used to refuse may be available. */
+  retry(): void {
+    this.#failures.clear();
+  }
+
   destroy(): void {
     this.#destroyed = true;
     this.#loading.forEach((controller) => {
@@ -117,7 +127,10 @@ export class TileLayer {
     const controller = new AbortController();
     this.#loading.set(key, controller);
     try {
-      const bitmap = await loadBitmap(tileUrl(this.map.id, tile), controller.signal);
+      const bitmap = await loadBitmap(
+        assetUrl({ kind: 'tile', mapId: this.map.mapId, tile }),
+        controller.signal,
+      );
       if (controller.signal.aborted) {
         bitmap.close();
       } else {
@@ -125,7 +138,7 @@ export class TileLayer {
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        console.error(`Tile ${key} failed to load`, error);
+        console.warn(`Tile ${key} is not available`, error);
         this.#failures.set(key, (this.#failures.get(key) ?? 0) + 1);
       }
     } finally {

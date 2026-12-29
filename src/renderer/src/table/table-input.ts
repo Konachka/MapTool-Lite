@@ -1,0 +1,408 @@
+import { canMoveToken, type User } from '@shared/game/apply-command';
+import { activeScene, type GameState, type Scene, type Token } from '@shared/game/state';
+import type { Point } from '@shared/geometry';
+import { distanceInCells, snapToGrid, snapTokenCenter } from '@shared/grid';
+import { FEET_PER_CELL, SIZE_CELLS } from '@shared/rules/conditions';
+import type { GameClient } from '../game/game-client';
+import type { MapView } from '../view/map-view';
+
+export const TOOLS = ['select', 'ruler', 'pointer', 'fog', 'cell'] as const;
+export type Tool = (typeof TOOLS)[number];
+
+export interface FogBrush {
+  readonly operation: 'reveal' | 'hide';
+  readonly kind: 'rectangle' | 'brush';
+  /** Diameter of the brush in cells. */
+  readonly cells: number;
+}
+
+/** What the pointer needs to know about the rest of the screen; replaced on every render. */
+export interface InputContext {
+  readonly state: GameState;
+  readonly user: User;
+  readonly tool: Tool;
+  readonly fogBrush: FogBrush;
+  readonly selection: ReadonlySet<string>;
+  readonly onSelect: (ids: ReadonlySet<string>) => void;
+  readonly onOutline: (from: Point, to: Point) => void;
+  /** Distance in feet to show next to the pointer, or undefined to hide it. */
+  readonly onMeasure: (feet: number | undefined) => void;
+  readonly onTokenMenu: (token: Token, at: Point) => void;
+  readonly onTokenOpen: (token: Token) => void;
+}
+
+interface PressedAt {
+  readonly screen: Point;
+  readonly world: Point;
+  readonly free: boolean;
+}
+
+/** One press-drag-release. `end` runs only when it was not interrupted. */
+interface Gesture {
+  readonly move: (screen: Point, world: Point, free: boolean) => void;
+  readonly end: (world: Point, free: boolean) => void;
+  readonly cancel: () => void;
+}
+
+const MouseButton = { Left: 0, Middle: 1, Right: 2 } as const;
+const WHEEL_SENSITIVITY = 0.0015;
+/** Some mice report lines rather than pixels. */
+const PIXELS_PER_LINE = 33;
+/** A shaky click must not nudge the token. */
+const DRAG_THRESHOLD = 4;
+const SEND_EVERY_MS = 60;
+/** Points of a brush stroke are kept only this far apart, in brush radiuses. */
+const BRUSH_SPACING = 0.25;
+const MAX_BRUSH_POINTS = 1500;
+/** If the host has not answered a drop by then, the token goes back to where it was. */
+const DROP_TIMEOUT_MS = 3000;
+
+const nothing = (): void => undefined;
+const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** Turns mouse movements over the map into camera moves, sketches and commands to the game. */
+export class TableInput {
+  #gesture: Gesture | undefined;
+  #context: InputContext | undefined;
+  readonly #abort = new AbortController();
+
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly view: MapView,
+    private readonly client: GameClient,
+  ) {
+    const { signal } = this.#abort;
+    host.addEventListener('pointerdown', this.#press, { signal });
+    host.addEventListener('pointermove', this.#move, { signal });
+    host.addEventListener('pointerup', this.#release, { signal });
+    host.addEventListener('pointercancel', this.cancel, { signal });
+    host.addEventListener('dblclick', this.#open, { signal });
+    host.addEventListener('contextmenu', this.#menu, { signal });
+    // Not passive, or the page itself would zoom together with the map.
+    host.addEventListener('wheel', this.#wheel, { signal, passive: false });
+  }
+
+  setContext(context: InputContext): void {
+    this.#context = context;
+  }
+
+  readonly cancel = (): void => {
+    this.#gesture?.cancel();
+    this.#gesture = undefined;
+  };
+
+  destroy(): void {
+    this.cancel();
+    this.#abort.abort();
+  }
+
+  #local({ clientX, clientY }: MouseEvent): Point {
+    const { left, top } = this.host.getBoundingClientRect();
+    return { x: clientX - left, y: clientY - top };
+  }
+
+  readonly #press = (event: PointerEvent): void => {
+    const context = this.#context;
+    const scene = context && activeScene(context.state);
+    if (!scene || this.#gesture || event.button === MouseButton.Right) return;
+    this.host.setPointerCapture(event.pointerId);
+    const screen = this.#local(event);
+    const pressed: PressedAt = { screen, world: this.view.toWorld(screen), free: event.altKey };
+    if (event.button === MouseButton.Middle) {
+      this.#gesture = this.#pan(pressed);
+      return;
+    }
+    const starters: Readonly<Record<Tool, () => Gesture>> = {
+      select: () => this.#select(context, scene, pressed, event.shiftKey || event.ctrlKey),
+      ruler: () => this.#measure(context, scene, pressed),
+      pointer: () => this.#point(pressed),
+      fog: () => this.#paintFog(context, scene, pressed),
+      cell: () => this.#outline(context, pressed),
+    };
+    this.#gesture = starters[context.tool]();
+  };
+
+  readonly #move = (event: PointerEvent): void => {
+    const screen = this.#local(event);
+    const world = this.view.toWorld(screen);
+    if (this.#gesture) {
+      this.#gesture.move(screen, world, event.altKey);
+      return;
+    }
+    const context = this.#context;
+    const scene = context && activeScene(context.state);
+    if (!scene) return;
+    if (context.tool === 'fog' && context.fogBrush.kind === 'brush') {
+      const radius = (context.fogBrush.cells * scene.grid.size) / 2;
+      this.view.setSketch({ kind: 'spot', at: world, radius });
+      return;
+    }
+    const token = context.tool === 'select' ? this.view.tokenAt(world) : undefined;
+    this.host.dataset['hover'] = token ? this.#hoverKind(context, token) : '';
+  };
+
+  readonly #release = (event: PointerEvent): void => {
+    const gesture = this.#gesture;
+    this.#gesture = undefined;
+    gesture?.end(this.view.toWorld(this.#local(event)), event.altKey);
+  };
+
+  readonly #wheel = (event: WheelEvent): void => {
+    event.preventDefault();
+    const isLines = event.deltaMode === WheelEvent.DOM_DELTA_LINE;
+    const pixels = isLines ? event.deltaY * PIXELS_PER_LINE : event.deltaY;
+    this.view.zoom(Math.exp(-pixels * WHEEL_SENSITIVITY), this.#local(event));
+  };
+
+  readonly #open = (event: MouseEvent): void => {
+    if (this.#context?.tool !== 'select') return;
+    const token = this.view.tokenAt(this.view.toWorld(this.#local(event)));
+    if (token) this.#context.onTokenOpen(token);
+  };
+
+  readonly #menu = (event: MouseEvent): void => {
+    event.preventDefault();
+    const context = this.#context;
+    const token = context && this.view.tokenAt(this.view.toWorld(this.#local(event)));
+    if (!token) return;
+    if (!context.selection.has(token.id)) context.onSelect(new Set([token.id]));
+    context.onTokenMenu(token, { x: event.clientX, y: event.clientY });
+  };
+
+  #hoverKind({ state, user }: InputContext, token: Token): 'movable' | 'fixed' {
+    return canMoveToken(state, user, token) ? 'movable' : 'fixed';
+  }
+
+  #pan({ screen }: PressedAt): Gesture {
+    let last = screen;
+    return {
+      move: (current) => {
+        this.view.pan({ x: current.x - last.x, y: current.y - last.y });
+        last = current;
+      },
+      end: nothing,
+      cancel: nothing,
+    };
+  }
+
+  /** Press on a token picks it up; elsewhere it moves the map, or with Shift draws a frame. */
+  #select(context: InputContext, scene: Scene, pressed: PressedAt, additive: boolean): Gesture {
+    const { selection, onSelect } = context;
+    const token = this.view.tokenAt(pressed.world);
+    if (!token) {
+      if (additive) return this.#frameSelect(context, scene, pressed);
+      const pan = this.#pan(pressed);
+      return {
+        ...pan,
+        end: (world) => {
+          if (distance(world, pressed.world) * this.view.camera.scale < 1) onSelect(new Set());
+        },
+      };
+    }
+    if (additive) {
+      const rest = [...selection].filter((id) => id !== token.id);
+      onSelect(new Set(selection.has(token.id) ? rest : [...rest, token.id]));
+      return { move: nothing, end: nothing, cancel: nothing };
+    }
+    const picked = selection.has(token.id) ? selection : new Set([token.id]);
+    if (picked !== selection) onSelect(picked);
+    return this.#carry(context, scene, pressed, token, picked);
+  }
+
+  #frameSelect(context: InputContext, scene: Scene, { world: from }: PressedAt): Gesture {
+    return {
+      move: (_screen, to) => {
+        this.view.setSketch({ kind: 'rectangle', from, to });
+      },
+      end: (to) => {
+        this.view.setSketch(undefined);
+        const [left, right] = [Math.min(from.x, to.x), Math.max(from.x, to.x)];
+        const [top, bottom] = [Math.min(from.y, to.y), Math.max(from.y, to.y)];
+        const inside = Object.values(context.state.tokens).filter(
+          ({ sceneId, x, y }) =>
+            sceneId === scene.id && x >= left && x <= right && y >= top && y <= bottom,
+        );
+        context.onSelect(new Set([...context.selection, ...inside.map(({ id }) => id)]));
+      },
+      cancel: () => {
+        this.view.setSketch(undefined);
+      },
+    };
+  }
+
+  #carry(
+    context: InputContext,
+    scene: Scene,
+    pressed: PressedAt,
+    lead: Token,
+    picked: ReadonlySet<string>,
+  ): Gesture {
+    const { state, user, onMeasure } = context;
+    const carried = Object.values(state.tokens).filter(
+      (token) => picked.has(token.id) && canMoveToken(state, user, token),
+    );
+    if (!carried.some(({ id }) => id === lead.id)) return this.#pan(pressed);
+    let isMoving = false;
+    let sentAt = 0;
+
+    /** The whole group keeps its formation: only the token under the pointer meets the grid. */
+    const shift = (world: Point, free: boolean): Point => {
+      const target = {
+        x: lead.x + world.x - pressed.world.x,
+        y: lead.y + world.y - pressed.world.y,
+      };
+      const placed = free ? target : snapTokenCenter(scene.grid, target, SIZE_CELLS[lead.size]);
+      return { x: placed.x - lead.x, y: placed.y - lead.y };
+    };
+    const placeAll = (by: Point): readonly (Point & { readonly id: string })[] =>
+      carried.map(({ id, x, y }) => ({ id, x: x + by.x, y: y + by.y }));
+    const putDown = (): void => {
+      onMeasure(undefined);
+      this.view.setSketch(undefined);
+    };
+    const putBack = (): void => {
+      putDown();
+      carried.forEach(({ id }) => {
+        this.view.holdToken(id, null, false);
+      });
+      if (isMoving) this.client.send({ type: 'drag', tokens: [...placeAll({ x: 0, y: 0 })] });
+    };
+
+    return {
+      move: (screen, world, free) => {
+        isMoving ||= distance(screen, pressed.screen) >= DRAG_THRESHOLD;
+        if (!isMoving) return;
+        const hand = { x: world.x - pressed.world.x, y: world.y - pressed.world.y };
+        const tokens = placeAll(hand);
+        tokens.forEach(({ id, x, y }) => {
+          this.view.holdToken(id, { x, y }, true);
+        });
+        const by = shift(world, free);
+        const target = { x: lead.x + by.x, y: lead.y + by.y };
+        this.view.setSketch({ kind: 'line', from: lead, to: target });
+        onMeasure(distanceInCells(scene.grid, lead, target) * FEET_PER_CELL);
+        const now = performance.now();
+        if (now - sentAt < SEND_EVERY_MS) return;
+        sentAt = now;
+        this.client.send({ type: 'drag', tokens: [...tokens] });
+      },
+      end: (world, free) => {
+        if (!isMoving) return;
+        const by = shift(world, free);
+        if (!by.x && !by.y) {
+          putBack();
+          return;
+        }
+        putDown();
+        const moves = placeAll(by);
+        moves.forEach(({ id, x, y }) => {
+          this.view.holdToken(id, { x, y }, false);
+        });
+        this.client.run({ type: 'token.move', moves: [...moves] });
+        setTimeout(() => {
+          moves.forEach(({ id }) => {
+            this.view.holdToken(id, null, false);
+          });
+        }, DROP_TIMEOUT_MS);
+      },
+      cancel: putBack,
+    };
+  }
+
+  #measure({ onMeasure }: InputContext, { grid }: Scene, { world: from }: PressedAt): Gesture {
+    const stop = (): void => {
+      onMeasure(undefined);
+      this.view.setSketch(undefined);
+    };
+    return {
+      move: (_screen, to) => {
+        this.view.setSketch({ kind: 'line', from, to });
+        const feet = distanceInCells(grid, from, to) * FEET_PER_CELL;
+        onMeasure(Math.round(feet / FEET_PER_CELL) * FEET_PER_CELL);
+      },
+      end: stop,
+      cancel: stop,
+    };
+  }
+
+  #point({ world }: PressedAt): Gesture {
+    const { user, state } = this.#context ?? {};
+    if (user && state) {
+      this.view.addPointer(user.name, state.players[user.id]?.color ?? '#d9a441', world);
+      this.client.send({ type: 'pointer', point: world });
+    }
+    return { move: nothing, end: nothing, cancel: nothing };
+  }
+
+  #paintFog({ fogBrush }: InputContext, scene: Scene, { world: from }: PressedAt): Gesture {
+    const { operation, kind, cells } = fogBrush;
+    const clear = (): void => {
+      this.view.setSketch(undefined);
+    };
+    const draw = (shape: Parameters<typeof this.sendFog>[1]): void => {
+      this.sendFog(scene.id, shape);
+    };
+    if (kind === 'rectangle') {
+      const corners = (to: Point, free: boolean): { from: Point; to: Point } =>
+        free ? { from, to } : cellRectangle(scene, from, to);
+      return {
+        move: (_screen, to, free) => {
+          this.view.setSketch({ kind: 'rectangle', ...corners(to, free) });
+        },
+        end: (to, free) => {
+          clear();
+          draw({ kind, operation, ...corners(to, free) });
+        },
+        cancel: clear,
+      };
+    }
+    const radius = (cells * scene.grid.size) / 2;
+    let points: readonly Point[] = [from];
+    return {
+      move: (_screen, to) => {
+        const last = points.at(-1) ?? from;
+        if (distance(last, to) < radius * BRUSH_SPACING) return;
+        points = [...points, to];
+        if (points.length >= MAX_BRUSH_POINTS) {
+          draw({ kind, operation, radius, points: [...points] });
+          points = [to];
+        }
+        this.view.setSketch({ kind: 'brush', points, radius });
+      },
+      end: () => {
+        clear();
+        draw({ kind, operation, radius, points: [...points] });
+      },
+      cancel: clear,
+    };
+  }
+
+  private sendFog(
+    sceneId: string,
+    shape: Extract<Parameters<GameClient['run']>[0], { type: 'fog.draw' }>['shape'],
+  ): void {
+    this.client.run({ type: 'fog.draw', id: crypto.randomUUID(), sceneId, shape });
+  }
+
+  #outline({ onOutline }: InputContext, { world: from }: PressedAt): Gesture {
+    return {
+      move: (_screen, to) => {
+        this.view.setSketch({ kind: 'rectangle', from, to });
+      },
+      end: (to) => {
+        this.view.setSketch(undefined);
+        onOutline(from, to);
+      },
+      cancel: () => {
+        this.view.setSketch(undefined);
+      },
+    };
+  }
+}
+
+/** Every cell touched by the frame, whole. */
+function cellRectangle({ grid }: Scene, from: Point, to: Point): { from: Point; to: Point } {
+  const first = snapToGrid(grid, { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y) });
+  const last = snapToGrid(grid, { x: Math.max(from.x, to.x), y: Math.max(from.y, to.y) });
+  return { from: first, to: { x: last.x + grid.size, y: last.y + grid.size } };
+}

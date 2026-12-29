@@ -9,26 +9,36 @@ import {
   zoomAt,
   type Camera,
 } from '@shared/camera';
+import type { FogStroke, Scene, Token } from '@shared/game/state';
 import type { Point, Size } from '@shared/geometry';
 import type { Grid } from '@shared/grid';
-import type { MapInfo } from '@shared/maps';
+import { FogLayer } from './fog-layer';
+import { drawSketch, PointerMarks, type Sketch } from './sketch';
 import { TileLayer, type TileStats } from './tile-layer';
+import { TokenLayer, type TokenModel } from './token-layer';
 
-interface Outline {
-  readonly from: Point;
-  readonly to: Point;
+export interface SceneModel {
+  readonly scene: Scene;
+  readonly tokens: readonly TokenModel[];
+  readonly fog: readonly FogStroke[];
+  readonly isMaster: boolean;
 }
 
 export interface ViewStats extends TileStats {
   readonly scale: number;
+  readonly center: Point;
+}
+
+interface Stage {
+  readonly scene: Scene;
+  readonly tiles: TileLayer;
+  readonly tokens: TokenLayer;
+  readonly fog: FogLayer;
 }
 
 const BACKGROUND = '#18211f';
-const ACCENT = '#d9a441';
 /** Below this the lines merge into a solid colour and only hide the map. */
 const MIN_CELL_ON_SCREEN = 5;
-const OUTLINE_FILL_OPACITY = 0.2;
-const OUTLINE_WIDTH = 2;
 
 const linePositions = (
   from: number,
@@ -48,12 +58,14 @@ const linePositions = (
 export class MapView {
   readonly #app: Application;
   readonly #world = new Container();
+  readonly #gridLines = new Graphics();
+  readonly #overWorld = new Container();
   readonly #overlay = new Graphics();
+  readonly #pointers = new PointerMarks();
   readonly #resizeObserver: ResizeObserver;
-  #scene: { readonly map: MapInfo; readonly tiles: TileLayer } | undefined;
+  #stage: Stage | undefined;
   #camera: Camera = { center: { x: 0, y: 0 }, scale: 1 };
-  #grid: Grid | undefined;
-  #outline: Outline | undefined;
+  #sketch: Sketch | undefined;
   #frame: number | undefined;
 
   private constructor(
@@ -62,7 +74,13 @@ export class MapView {
     private readonly onDraw: (stats: ViewStats) => void,
   ) {
     this.#app = app;
-    app.stage.addChild(this.#world, this.#overlay);
+    app.stage.addChild(
+      this.#world,
+      this.#gridLines,
+      this.#overWorld,
+      this.#overlay,
+      this.#pointers.container,
+    );
     host.append(app.canvas);
     this.#resizeObserver = new ResizeObserver(() => {
       this.#resize();
@@ -88,63 +106,105 @@ export class MapView {
   destroy(): void {
     this.#resizeObserver.disconnect();
     if (this.#frame !== undefined) cancelAnimationFrame(this.#frame);
-    this.#scene?.tiles.destroy();
+    this.#clearStage();
     this.#app.destroy({ removeView: true }, { children: true });
   }
 
-  clear(): void {
-    this.#scene?.tiles.destroy();
-    this.#scene = undefined;
-    this.#invalidate();
-  }
-
-  showMap(map: MapInfo): void {
-    this.#scene?.tiles.destroy();
-    const tiles = new TileLayer(map, () => {
+  /** Shows the scene, keeping the camera while it is still the same one. */
+  show(model: SceneModel | undefined): void {
+    if (!model) {
+      this.#clearStage();
       this.#invalidate();
-    });
-    this.#scene = { map, tiles };
-    this.#world.addChild(tiles.container);
-    this.#grid = map.grid;
-    this.fit();
-  }
-
-  setGrid(grid: Grid): void {
-    this.#grid = grid;
+      return;
+    }
+    const { scene, tokens, fog, isMaster } = model;
+    const previous = this.#stage;
+    const isNew = previous?.scene.id !== scene.id || previous.scene.mapId !== scene.mapId;
+    const stage = isNew ? this.#buildStage(scene, isMaster) : { ...previous, scene };
+    const isFogMoved = previous?.scene.fogEnabled !== scene.fogEnabled;
+    this.#stage = stage;
+    stage.tokens.update(tokens, scene.grid);
+    if (stage.fog.update(scene.fogEnabled, fog) || isFogMoved) stage.tiles.retry();
+    if (isNew) this.fit();
     this.#invalidate();
   }
 
-  setOutline(outline: Outline | undefined): void {
-    this.#outline = outline;
+  setSketch(sketch: Sketch | undefined): void {
+    this.#sketch = sketch;
+    this.#invalidate();
+  }
+
+  select(ids: ReadonlySet<string>): void {
+    this.#stage?.tokens.select(ids);
+    this.#invalidate();
+  }
+
+  holdToken(id: string, point: Point | null, immediately: boolean): void {
+    this.#stage?.tokens.hold(id, point, immediately);
+    this.#invalidate();
+  }
+
+  tokenAt(point: Point): Token | undefined {
+    return this.#stage?.tokens.at(point);
+  }
+
+  addPointer(name: string, color: string, point: Point): void {
+    this.#pointers.add(name, color, point);
     this.#invalidate();
   }
 
   fit(): void {
-    if (this.#scene) this.#moveCamera(fitCamera(this.#scene.map, this.#viewport));
+    if (this.#stage) this.#moveCamera(fitCamera(this.#stage.scene, this.#viewport));
+  }
+
+  centerOn(point: Point): void {
+    this.#moveCamera({ ...this.#camera, center: point });
   }
 
   pan(delta: Point): void {
     this.#moveCamera(panBy(this.#camera, delta));
   }
 
-  zoom(factor: number, anchor?: Point): void {
-    if (!this.#scene) return;
-    const { width, height } = this.#viewport;
-    const at = anchor ?? { x: width / 2, y: height / 2 };
-    this.#moveCamera(zoomAt(this.#camera, this.#scene.map, this.#viewport, at, factor));
+  zoom(factor: number, anchor: Point): void {
+    if (!this.#stage) return;
+    this.#moveCamera(zoomAt(this.#camera, this.#stage.scene, this.#viewport, anchor, factor));
   }
 
   toWorld(point: Point): Point {
     return screenToWorld(this.#camera, this.#viewport, point);
   }
 
+  get camera(): Camera {
+    return this.#camera;
+  }
+
   get #viewport(): Size {
     return { width: this.#app.screen.width, height: this.#app.screen.height };
   }
 
+  #buildStage(scene: Scene, isMaster: boolean): Stage {
+    this.#clearStage();
+    const redraw = (): void => {
+      this.#invalidate();
+    };
+    const tiles = new TileLayer(scene, redraw);
+    const tokens = new TokenLayer(redraw);
+    const fog = new FogLayer(scene, isMaster);
+    this.#world.addChild(tiles.container);
+    this.#overWorld.addChild(fog.container, tokens.container);
+    return { scene, tiles, tokens, fog };
+  }
+
+  #clearStage(): void {
+    this.#stage?.tiles.destroy();
+    this.#stage?.fog.destroy();
+    this.#stage?.tokens.destroy();
+    this.#stage = undefined;
+  }
+
   #moveCamera(camera: Camera): void {
-    if (!this.#scene) return;
-    this.#camera = constrainCamera(camera, this.#scene.map, this.#viewport);
+    if (!this.#stage) return;
+    this.#camera = constrainCamera(camera, this.#stage.scene, this.#viewport);
     this.#invalidate();
   }
 
@@ -166,22 +226,29 @@ export class MapView {
     if (this.#frame !== undefined) cancelAnimationFrame(this.#frame);
     this.#frame = undefined;
     const { scale, center } = this.#camera;
-    const { width, height } = this.#viewport;
-    this.#world.scale.set(scale);
-    this.#world.position.set(width / 2 - center.x * scale, height / 2 - center.y * scale);
-    this.#scene?.tiles.update(this.#camera, this.#viewport, window.devicePixelRatio);
+    const viewport = this.#viewport;
+    [this.#world, this.#overWorld].forEach((container) => {
+      container.scale.set(scale);
+      container.position.set(
+        viewport.width / 2 - center.x * scale,
+        viewport.height / 2 - center.y * scale,
+      );
+    });
+    this.#stage?.tiles.update(this.#camera, viewport, window.devicePixelRatio);
+    const isGliding = this.#stage?.tokens.draw(scale) ?? false;
+    this.#gridLines.clear();
+    if (this.#stage) this.#drawGrid(this.#stage.scene, this.#stage.scene.grid);
+    const toScreen = (point: Point): Point => worldToScreen(this.#camera, viewport, point);
     this.#overlay.clear();
-    this.#drawGrid();
-    this.#drawOutline();
+    if (this.#sketch) drawSketch(this.#overlay, this.#sketch, toScreen, scale);
+    const isPointing = this.#pointers.draw(toScreen, performance.now());
     this.#app.render();
-    if (this.#scene) this.onDraw({ ...this.#scene.tiles.stats, scale });
+    if (this.#stage) this.onDraw({ ...this.#stage.tiles.stats, scale, center });
+    if (isGliding || isPointing) this.#invalidate();
   }
 
-  #drawGrid(): void {
-    const grid = this.#grid;
-    if (!this.#scene || !grid?.visible) return;
-    if (grid.size * this.#camera.scale < MIN_CELL_ON_SCREEN) return;
-    const { map } = this.#scene;
+  #drawGrid(map: Size, grid: Grid): void {
+    if (!grid.visible || grid.size * this.#camera.scale < MIN_CELL_ON_SCREEN) return;
     const viewport = this.#viewport;
     const from = this.toWorld({ x: 0, y: 0 });
     const to = this.toWorld({ x: viewport.width, y: viewport.height });
@@ -192,7 +259,7 @@ export class MapView {
     const line = (start: Point, end: Point): void => {
       const a = worldToScreen(this.#camera, viewport, start);
       const b = worldToScreen(this.#camera, viewport, end);
-      this.#overlay.moveTo(a.x, a.y).lineTo(b.x, b.y);
+      this.#gridLines.moveTo(a.x, a.y).lineTo(b.x, b.y);
     };
     linePositions(left, right, grid.size, grid.offsetX).forEach((x) => {
       line({ x, y: top }, { x, y: bottom });
@@ -200,16 +267,6 @@ export class MapView {
     linePositions(top, bottom, grid.size, grid.offsetY).forEach((y) => {
       line({ x: left, y }, { x: right, y });
     });
-    this.#overlay.stroke({ width: 1, color: grid.color, alpha: grid.opacity });
-  }
-
-  #drawOutline(): void {
-    if (!this.#outline) return;
-    const a = worldToScreen(this.#camera, this.#viewport, this.#outline.from);
-    const b = worldToScreen(this.#camera, this.#viewport, this.#outline.to);
-    this.#overlay
-      .rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y))
-      .fill({ color: ACCENT, alpha: OUTLINE_FILL_OPACITY })
-      .stroke({ width: OUTLINE_WIDTH, color: ACCENT });
+    this.#gridLines.stroke({ width: 1, color: grid.color, alpha: grid.opacity });
   }
 }
