@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import type { MessageKey } from '@shared/i18n';
+import type { MessageKey } from '@shared/locale';
 import type { Translate } from '../App';
 import type { Tool } from './editor-types';
 import type { NoteStyle } from './notes';

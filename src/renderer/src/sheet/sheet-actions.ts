@@ -1,4 +1,4 @@
-import type { Language } from '@shared/i18n';
+import type { Language } from '@shared/locale';
 import type { CharacterSheet, Resource } from '@shared/rules/character';
 import { formatDice, parseDice, type RollMode } from '@shared/rules/dice';
 

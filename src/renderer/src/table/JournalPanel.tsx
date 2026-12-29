@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import type { Roll } from '@shared/game/state';
-import type { Language } from '@shared/i18n';
+import type { Language } from '@shared/locale';
 import { formatDice, parseDice } from '@shared/rules/dice';
 import type { Translate } from '../App';
 
@@ -19,7 +19,8 @@ interface RollLineProps {
 }
 
 export function RollLine({ t, language, roll }: RollLineProps): ReactElement {
-  const modifier = roll.modifier ? (roll.modifier > 0 ? '+' : '−') + Math.abs(roll.modifier) : '';
+  const sign = roll.modifier < 0 ? '−' : '+';
+  const modifier = roll.modifier ? `${sign}${String(Math.abs(roll.modifier))}` : '';
   return (
     <div className="roll">
       <span className="roll-who">

@@ -69,6 +69,11 @@ export function TokenImageDialog({
         event.preventDefault();
         onCancel();
       }}
+      // Without a recent click the browser closes the dialog without asking first.
+      onClose={() => {
+        // The development build opens every dialog twice, so a late event may be about the first time.
+        if (!dialogRef.current?.open) onCancel();
+      }}
     >
       <h2 id={titleId}>{t('tokenImage.title')}</h2>
       {saveFailed && <p role="alert">{t('tokenImage.failed')}</p>}

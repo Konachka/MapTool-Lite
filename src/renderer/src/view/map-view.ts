@@ -67,6 +67,7 @@ export class MapView {
   #camera: Camera = { center: { x: 0, y: 0 }, scale: 1 };
   #sketch: Sketch | undefined;
   #frame: number | undefined;
+  #isDestroyed = false;
 
   private constructor(
     app: Application,
@@ -104,6 +105,7 @@ export class MapView {
   }
 
   destroy(): void {
+    this.#isDestroyed = true;
     this.#resizeObserver.disconnect();
     if (this.#frame !== undefined) cancelAnimationFrame(this.#frame);
     this.#clearStage();
@@ -217,6 +219,8 @@ export class MapView {
   }
 
   #invalidate(): void {
+    // Parts of the interface let go of the view after it is gone; drawing would then fail.
+    if (this.#isDestroyed) return;
     this.#frame ??= requestAnimationFrame(() => {
       this.#draw();
     });

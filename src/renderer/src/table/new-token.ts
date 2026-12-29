@@ -40,7 +40,7 @@ export const characterToken = (scene: Scene, at: Point, character: Character): N
   });
 
 /** One cell down and to the right, so that a copy does not hide the original. */
-export const copyToken = (scene: Scene, { order: _order, ...token }: Token): NewToken => ({
+export const copyToken = (scene: Scene, token: Token): NewToken => ({
   ...token,
   id: crypto.randomUUID(),
   sceneId: scene.id,

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { translate } from '@shared/i18n';
+import { translate } from '@shared/locale';
 
 describe('translate', () => {
   test.each([

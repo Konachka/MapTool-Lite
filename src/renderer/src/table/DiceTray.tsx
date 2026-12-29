@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from 'react';
-import type { Language } from '@shared/i18n';
+import type { Language } from '@shared/locale';
 import {
   canHaveAdvantage,
   DIE_SIDES,
@@ -36,9 +36,7 @@ const withDie = (text: string, sides: DieSides, letter: 'к' | 'd'): string => {
     index < 0
       ? [...formula.groups, { count: 1, sides, sign: 1 as const }]
       : formula.groups.map((group, position) =>
-          position === index
-            ? { ...group, count: Math.min(MAX_COUNT, group.count + 1) }
-            : group,
+          position === index ? { ...group, count: Math.min(MAX_COUNT, group.count + 1) } : group,
         );
   return formatDice({ ...formula, groups }, letter);
 };

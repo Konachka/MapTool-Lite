@@ -47,9 +47,17 @@ interface PdfEditorProps {
   readonly source: Uint8Array;
   readonly pdf: OpenedPdf;
   readonly onSave: (data: Uint8Array) => Promise<void>;
+  readonly onUnsavedChange: (unsaved: boolean) => void;
 }
 
-export function PdfEditor({ t, fileName, source, pdf, onSave }: PdfEditorProps): ReactElement {
+export function PdfEditor({
+  t,
+  fileName,
+  source,
+  pdf,
+  onSave,
+  onUnsavedChange,
+}: PdfEditorProps): ReactElement {
   const { pages, locked } = pdf;
   const [history, setHistory] = useState(() => startHistory(NO_NOTES));
   const [savedContent, setSavedContent] = useState(NO_NOTES);
@@ -60,6 +68,11 @@ export function PdfEditor({ t, fileName, source, pdf, onSave }: PdfEditorProps):
   const [selectedId, setSelectedId] = useState<string>();
   const [draft, setDraft] = useState<TextDraft>();
   const [chosenZoom, setChosenZoom] = useState<number>();
+  const unsaved = history.present !== savedContent;
+  // Before the next key can arrive: a quick second Escape must already meet the warning.
+  useLayoutEffect(() => {
+    onUnsavedChange(unsaved);
+  }, [unsaved, onUnsavedChange]);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [availableWidth, setAvailableWidth] = useState(0);
   const root = useRef<HTMLDivElement>(null);
@@ -224,7 +237,7 @@ export function PdfEditor({ t, fileName, source, pdf, onSave }: PdfEditorProps):
         tool={tool}
         style={shownStyle}
         canUndo={history.past.length > 0}
-        canSave={content !== savedContent}
+        canSave={unsaved}
         saving={saving}
         zoomPercent={Math.round((zoom / ACTUAL_SIZE) * PERCENT)}
         fitsWidth={chosenZoom === undefined}

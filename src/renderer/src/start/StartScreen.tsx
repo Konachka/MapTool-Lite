@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { LANGUAGES, LANGUAGE_NAMES, type Language } from '@shared/i18n';
+import { LANGUAGES, LANGUAGE_NAMES, type Language } from '@shared/locale';
 import type { Translate } from '../App';
 import logo from '../assets/logo.svg';
 

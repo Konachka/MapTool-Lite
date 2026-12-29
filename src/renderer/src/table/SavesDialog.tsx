@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import type { RestorePoint, TransferResult } from '@shared/campaigns';
-import type { Language } from '@shared/i18n';
+import type { Language } from '@shared/locale';
 import type { Translate } from '../App';
 import { ConfirmButton, Modal } from '../ui';
 

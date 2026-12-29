@@ -1,7 +1,7 @@
 import { splitBold } from './bold-text';
 import { formatBonus } from './format-bonus';
 import { html, type Html } from './html';
-import { translate, type Language, type MessageKey } from './i18n';
+import { translate, type Language, type MessageKey } from './locale';
 import { ABILITIES, SKILLS } from './rules/abilities';
 import {
   COINS,

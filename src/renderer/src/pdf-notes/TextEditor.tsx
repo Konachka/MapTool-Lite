@@ -30,6 +30,8 @@ export function TextEditor({ t, draft, scale, onDone }: TextEditorProps): ReactE
       }}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
+        // Otherwise the window around the document would close together with the text.
+        event.preventDefault();
         event.stopPropagation();
         event.currentTarget.blur();
       }}

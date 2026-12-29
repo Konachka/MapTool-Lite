@@ -15,13 +15,7 @@ interface PlayersDialogProps {
 
 const COPIED_FOR_MS = 1500;
 
-function CopyButton({
-  t,
-  text,
-}: {
-  readonly t: Translate;
-  readonly text: string;
-}): ReactElement {
+function CopyButton({ t, text }: { readonly t: Translate; readonly text: string }): ReactElement {
   const [copied, setCopied] = useState(false);
   const copy = async (): Promise<void> => {
     try {
@@ -95,7 +89,8 @@ export function PlayersDialog({ t, client, state, onClose }: PlayersDialogProps)
           <li key={id} className="row">
             <span className="player-dot" style={{ background: color }} data-online={online} />
             <span className="grow">
-              {name} <span className="hint">{t(online ? 'players.online' : 'players.offline')}</span>
+              {name}{' '}
+              <span className="hint">{t(online ? 'players.online' : 'players.offline')}</span>
             </span>
             {!accepted && (
               <button

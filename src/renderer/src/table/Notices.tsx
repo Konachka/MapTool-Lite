@@ -1,13 +1,12 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import type { Failure } from '@shared/game/protocol';
 import type { GameState, Roll } from '@shared/game/state';
-import type { Language } from '@shared/i18n';
+import type { Language } from '@shared/locale';
 import type { Translate } from '../App';
 import type { GameClient } from '../game/game-client';
 import { RollLine } from './JournalPanel';
 
 const FAILURE_FOR_MS = 5000;
-const ROLL_FOR_MS = 8000;
 const MOST_ROLLS = 4;
 
 /** Someone knocks: must not be missed even with every panel closed. */
@@ -20,7 +19,9 @@ export function DoorNotices({
   readonly client: GameClient;
   readonly state: GameState;
 }): ReactElement {
-  const waiting = Object.values(state.players).filter(({ accepted, online }) => !accepted && online);
+  const waiting = Object.values(state.players).filter(
+    ({ accepted, online }) => !accepted && online,
+  );
   return (
     <>
       {waiting.map(({ id, name }) => (
@@ -98,5 +99,3 @@ export function RollNotices({
     </div>
   );
 }
-
-export { ROLL_FOR_MS };

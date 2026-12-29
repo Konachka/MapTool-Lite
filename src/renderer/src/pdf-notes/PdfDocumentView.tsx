@@ -13,6 +13,8 @@ interface PdfDocumentViewProps {
   readonly data: Uint8Array;
   /** Receives a new PDF with the notes in it. */
   readonly onSave: (data: Uint8Array) => Promise<void>;
+  /** Tells whether closing now would lose something. */
+  readonly onUnsavedChange: (unsaved: boolean) => void;
 }
 
 /** What came of opening `data`; a result for other data means the new file is still loading. */
@@ -20,7 +22,13 @@ type Result = { readonly data: Uint8Array } & (
   { readonly pdf: OpenedPdf } | { readonly error: PdfNotesError }
 );
 
-export function PdfDocumentView({ t, fileName, data, onSave }: PdfDocumentViewProps): ReactElement {
+export function PdfDocumentView({
+  t,
+  fileName,
+  data,
+  onSave,
+  onUnsavedChange,
+}: PdfDocumentViewProps): ReactElement {
   const [result, setResult] = useState<Result>();
 
   useEffect(() => {
@@ -63,6 +71,14 @@ export function PdfDocumentView({ t, fileName, data, onSave }: PdfDocumentViewPr
   }
   const { pdf } = result;
   return (
-    <PdfEditor key={pdf.id} t={t} fileName={fileName} source={data} pdf={pdf} onSave={onSave} />
+    <PdfEditor
+      key={pdf.id}
+      t={t}
+      fileName={fileName}
+      source={data}
+      pdf={pdf}
+      onSave={onSave}
+      onUnsavedChange={onUnsavedChange}
+    />
   );
 }

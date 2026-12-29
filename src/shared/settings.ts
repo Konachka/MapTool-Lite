@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './locale';
 
 export const SettingsSchema = z.object({
   language: z.enum(LANGUAGES).default(DEFAULT_LANGUAGE),

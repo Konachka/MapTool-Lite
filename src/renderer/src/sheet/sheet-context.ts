@@ -1,4 +1,4 @@
-import type { Language } from '@shared/i18n';
+import type { Language } from '@shared/locale';
 import type { CharacterSheet, DerivedStats } from '@shared/rules/character';
 import type { Translate } from '../App';
 import type { HeldKeys } from './sheet-actions';

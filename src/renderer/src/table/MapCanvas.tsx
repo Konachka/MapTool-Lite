@@ -91,11 +91,6 @@ export function MapCanvas({ client, model, input, onReady }: MapCanvasProps): Re
   );
 
   return (
-    <div
-      ref={hostRef}
-      className="map-canvas"
-      data-tool={input.tool}
-      data-testid="map-canvas"
-    />
+    <div ref={hostRef} className="map-canvas" data-tool={input.tool} data-testid="map-canvas" />
   );
 }

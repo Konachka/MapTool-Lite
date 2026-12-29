@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import type { Translate } from './App';
 
 interface ConfirmButtonProps {
@@ -44,6 +51,7 @@ export function ConfirmButton({
       aria-label={question}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
+        event.preventDefault();
         event.stopPropagation();
         setAsking(false);
       }}
@@ -97,6 +105,20 @@ export function Modal({
       dialog?.close();
     };
   }, []);
+  useLayoutEffect(() => {
+    // On the window, because the focus falls back to the page when a focused field disappears.
+    // The browser's own handling closes a dialog without asking when the last click is too old.
+    const closeOnEscape = (event: KeyboardEvent): void => {
+      const topmost = Array.from(document.querySelectorAll('dialog[open]')).at(-1);
+      if (event.key !== 'Escape' || event.defaultPrevented || topmost !== ref.current) return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [onClose]);
   return (
     <dialog
       ref={ref}
@@ -133,9 +155,16 @@ export function pickFile(accept: string, onPick: (file: File) => void): void {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = accept;
+  input.hidden = true;
   input.addEventListener('change', () => {
     const file = input.files?.item(0);
+    input.remove();
     if (file) onPick(file);
   });
+  input.addEventListener('cancel', () => {
+    input.remove();
+  });
+  // Outside the page the browser may discard the field while the user is still choosing.
+  document.body.append(input);
   input.click();
 }

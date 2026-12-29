@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from 'react';
-import type { Language } from '@shared/i18n';
+import type { Language } from '@shared/locale';
 import { deriveStats, type CharacterSheet } from '@shared/rules/character';
 import type { RollMode } from '@shared/rules/dice';
 import type { Translate } from '../App';

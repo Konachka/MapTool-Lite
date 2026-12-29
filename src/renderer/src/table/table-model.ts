@@ -27,7 +27,7 @@ export function sceneModel(state: GameState, user: User, t: Translate): SceneMod
     tokens: sceneTokens(state, scene).map((token) => ({
       token,
       hitPoints: tokenHitPoints(state, token),
-      conditions: token.conditions.map((condition) => t(`condition.${condition}`)).join(', '),
+      conditions: token.conditions.map((condition) => t(`sheet.condition.${condition}`)).join(', '),
     })),
   };
 }

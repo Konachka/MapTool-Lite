@@ -109,7 +109,9 @@ export function JoinScreen({
         </button>
       </form>
       {badAddress && <p role="alert">{t('join.badAddress')}</p>}
-      {client && <JoinStatus t={t} client={client} onJoined={onJoined} onStop={() => void stop()} />}
+      {client && (
+        <JoinStatus t={t} client={client} onJoined={onJoined} onStop={() => void stop()} />
+      )}
     </main>
   );
 }

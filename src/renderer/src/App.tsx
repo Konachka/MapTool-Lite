@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { translate, type MessageKey } from '@shared/i18n';
+import { translate, type MessageKey } from '@shared/locale';
 import type { Settings } from '@shared/settings';
 import { GameClient } from './game/game-client';
 import { CampaignScreen } from './start/CampaignScreen';
@@ -14,10 +14,9 @@ interface AppProps {
   readonly initialSettings: Settings;
 }
 
+type Menu = 'start' | 'campaigns' | 'join';
 type Screen =
-  | { readonly name: 'start' }
-  | { readonly name: 'campaigns' }
-  | { readonly name: 'join' }
+  | { readonly name: Menu }
   | { readonly name: 'table'; readonly client: GameClient; readonly recovered: boolean };
 
 export function App({ version, initialSettings }: AppProps): ReactElement {
@@ -42,7 +41,7 @@ export function App({ version, initialSettings }: AppProps): ReactElement {
       setSaveFailed(true);
     }
   };
-  const goTo = (name: 'start' | 'campaigns' | 'join') => () => {
+  const goTo = (name: Menu) => () => {
     setScreen({ name });
   };
 

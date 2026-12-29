@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { assetUrl } from '@shared/assets';
 import type { CampaignListItem, TransferFailure } from '@shared/campaigns';
-import type { Language, MessageKey } from '@shared/i18n';
+import type { Language, MessageKey } from '@shared/locale';
 import type { Translate } from '../App';
 import { GameClient } from '../game/game-client';
 import { ConfirmButton, TrashIcon } from '../ui';

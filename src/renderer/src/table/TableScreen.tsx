@@ -1,139 +1,552 @@
-import { useEffect, useState, type DragEvent, type ReactElement } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type DragEvent,
+  type ReactElement,
+} from 'react';
+import type { User } from '@shared/game/apply-command';
+import { activeScene, type Character, type GameState, type Token } from '@shared/game/state';
 import type { Point } from '@shared/geometry';
 import { gridFromOutline } from '@shared/grid';
+import type { Settings } from '@shared/settings';
 import type { Translate } from '../App';
+import type { GameClient } from '../game/game-client';
+import { TokenImageDialog } from '../token-image/TokenImageDialog';
+import { pickFile } from '../ui';
 import type { MapView } from '../view/map-view';
+import { CharactersPanel } from './CharactersPanel';
+import { DiceTray, type RollRequest } from './DiceTray';
 import { EdgePanel } from './EdgePanel';
+import { FogOptions } from './FogOptions';
 import { GridPanel } from './GridPanel';
-import { MapCanvas, type Tool } from './MapCanvas';
-import { MapLibrary } from './MapLibrary';
-import { useMapLibrary } from './use-map-library';
+import { JournalPanel } from './JournalPanel';
+import { MapCanvas } from './MapCanvas';
+import { characterToken, copyToken, DEFAULT_FRAME_COLOR, newToken } from './new-token';
+import { DoorNotices, FailureNotice, RollNotices } from './Notices';
+import { PdfWindow, type OpenPdf } from './PdfWindow';
+import { PlayersDialog } from './PlayersDialog';
+import { SavesDialog } from './SavesDialog';
+import { ScenesPanel, useMapImport } from './ScenesPanel';
+import { SheetWindow } from './SheetWindow';
+import type { FogBrush, InputContext, Tool } from './table-input';
+import { sceneModel } from './table-model';
+import { TokenDialog } from './TokenDialog';
+import { TokenMenu } from './TokenMenu';
+import { TokensPanel } from './TokensPanel';
+import { useDice } from './use-dice';
+import { useShortcuts } from './use-shortcuts';
 
 interface TableScreenProps {
   readonly t: Translate;
+  readonly settings: Settings;
+  readonly client: GameClient;
+  /** The latest state of the campaign was unreadable and an older one is shown. */
+  readonly recovered: boolean;
+  readonly onSettingsChange: (patch: Partial<Settings>) => void;
   readonly onExit: () => void;
 }
 
-const DEFAULT_OUTLINE_CELLS = 1;
+/** Waits for the first state of the game; from then on there always is one. */
+export function TableScreen(props: TableScreenProps): ReactElement {
+  const { client, t } = props;
+  const { game } = useSyncExternalStore(client.subscribe, client.getSnapshot);
+  if (!game) return <p className="table-loading">{t('common.loading')}</p>;
+  return <Table {...props} state={game.state} user={game.user} />;
+}
 
-export function TableScreen({ t, onExit }: TableScreenProps): ReactElement {
-  const library = useMapLibrary();
-  const { active } = library;
+interface TableProps extends TableScreenProps {
+  readonly state: GameState;
+  readonly user: User;
+}
+
+type Tab = 'scenes' | 'tokens' | 'characters' | 'journal';
+type Dialog = 'players' | 'saves';
+/** What the picture chosen in the dialog is for. */
+type ImageTarget = { readonly kind: 'new' } | { readonly kind: 'token'; readonly token: Token };
+
+const MASTER_TABS = ['scenes', 'tokens', 'characters', 'journal'] as const;
+const PLAYER_TABS = ['characters', 'tokens', 'journal'] as const;
+const MASTER_TOOLS = ['select', 'ruler', 'pointer', 'fog'] as const;
+const PLAYER_TOOLS = ['select', 'ruler', 'pointer'] as const;
+const IMAGE_TYPES = 'image/png,image/jpeg,image/webp';
+
+const nameOf = (file: File): string => file.name.slice(0, file.name.lastIndexOf('.')) || file.name;
+
+function Table({
+  t,
+  settings,
+  client,
+  recovered,
+  state,
+  user,
+  onSettingsChange,
+  onExit,
+}: TableProps): ReactElement {
+  const { language } = settings;
+  const isMaster = user.role === 'master';
+  const { status } = useSyncExternalStore(client.subscribe, client.getSnapshot);
   const [view, setView] = useState<MapView>();
-  const [tool, setTool] = useState<Tool>('pan');
-  const [outlineCells, setOutlineCells] = useState(DEFAULT_OUTLINE_CELLS);
+  const [tool, setTool] = useState<Tool>('select');
+  const [tab, setTab] = useState<Tab>(isMaster ? 'scenes' : 'characters');
+  const [dialog, setDialog] = useState<Dialog>();
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [menu, setMenu] = useState<{ readonly tokenId: string; readonly at: Point }>();
+  const [editedId, setEditedId] = useState<string>();
+  const [sheetId, setSheetId] = useState<string>();
+  const [fogBrush, setFogBrush] = useState<FogBrush>({
+    operation: 'reveal',
+    kind: 'brush',
+    cells: 3,
+  });
+  const [outlineCells, setOutlineCells] = useState(1);
+  const [feet, setFeet] = useState<number>();
+  const [picture, setPicture] = useState<{ readonly file: File; readonly target: ImageTarget }>();
+  const [imageFailed, setImageFailed] = useState(false);
+  const [pdf, setPdf] = useState<OpenPdf>();
+  const mapImport = useMapImport(client);
+  const [diceHost, settledRolls] = useDice(client, state, settings.diceAnimation);
 
-  const activeId = active?.id;
-  useEffect(() => {
-    // Keyed by id: a grid edit replaces the map object but must not reset the camera.
-    if (active) view?.showMap(active);
-    else view?.clear();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, activeId]);
+  const scene = activeScene(state);
+  const model = useMemo(() => sceneModel(state, user, t), [state, user, t]);
+  // Tokens can vanish or leave with another scene while they are selected.
+  const selection = useMemo(
+    () => new Set([...selected].filter((id) => state.tokens[id]?.sceneId === scene?.id)),
+    [selected, state.tokens, scene?.id],
+  );
+  const menuToken = menu && state.tokens[menu.tokenId];
+  const editedToken = editedId === undefined ? undefined : state.tokens[editedId];
+  const openCharacter = sheetId === undefined ? undefined : state.characters[sheetId];
+  const isOutlining = tool === 'cell' && Boolean(scene);
 
-  useEffect(() => {
-    if (view && active) view.setGrid(active.grid);
-  }, [view, active]);
-
-  const outlining = Boolean(active) && tool === 'cell';
-  useEffect(() => {
-    if (!outlining) return undefined;
-    const cancel = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setTool('pan');
-    };
-    window.addEventListener('keydown', cancel);
-    return () => {
-      window.removeEventListener('keydown', cancel);
-    };
-  }, [outlining]);
-
+  const openToken = (token: Token): void => {
+    if (token.characterId && state.characters[token.characterId]) setSheetId(token.characterId);
+    else if (isMaster || token.ownerId === user.id) setEditedId(token.id);
+  };
   const applyOutline = (from: Point, to: Point): void => {
-    if (!active) return;
-    const grid = gridFromOutline(active.grid, from, to, outlineCells);
+    const grid = scene && gridFromOutline(scene.grid, from, to, outlineCells);
     if (!grid) return;
-    void library.changeGrid(active.id, { ...grid, visible: true });
-    setTool('pan');
+    client.run({ type: 'scene.update', id: scene.id, patch: { grid: { ...grid, visible: true } } });
+    setTool('select');
+  };
+  const input: InputContext = {
+    state,
+    user,
+    tool: isOutlining || tool !== 'cell' ? tool : 'select',
+    fogBrush,
+    selection,
+    onSelect: setSelected,
+    onOutline: applyOutline,
+    onMeasure: setFeet,
+    onTokenMenu: (token, at) => {
+      setMenu({ tokenId: token.id, at });
+    },
+    onTokenOpen: openToken,
   };
 
-  const importDropped = (event: DragEvent): void => {
+  const addTokens = (tokens: readonly ReturnType<typeof newToken>[]): void => {
+    if (!tokens.length) return;
+    client.run({ type: 'token.create', tokens: [...tokens] });
+    setSelected(new Set(tokens.map(({ id }) => id)));
+  };
+  const duplicate = (ids: readonly string[]): void => {
+    if (!scene || !isMaster) return;
+    const tokens = ids.map((id) => state.tokens[id]).filter((token) => token !== undefined);
+    addTokens(tokens.map((token) => copyToken(scene, token)));
+  };
+  const center = (): Point => view?.camera.center ?? { x: 0, y: 0 };
+  const placeCharacter = (character: Character): void => {
+    if (scene) addTokens([characterToken(scene, center(), character)]);
+  };
+  const choosePicture = (target: ImageTarget): void => {
+    pickFile(IMAGE_TYPES, (file) => {
+      setPicture({ file, target });
+    });
+  };
+  const applyPicture = async (
+    { file, target }: NonNullable<typeof picture>,
+    result: { readonly image: Blob; readonly shape: Token['shape']; readonly frameColor: string },
+  ): Promise<void> => {
+    setPicture(undefined);
+    setImageFailed(false);
+    const { shape, frameColor } = result;
+    try {
+      const imageId = await window.maptool.saveImage(await result.image.arrayBuffer());
+      if (target.kind === 'token') {
+        const patch = { imageId, shape, frameColor };
+        client.run({ type: 'token.update', ids: [target.token.id], patch });
+      } else if (scene) {
+        addTokens([newToken(scene, center(), { name: nameOf(file), imageId, shape, frameColor })]);
+      }
+    } catch (error) {
+      console.error('The token picture was not stored', error);
+      setImageFailed(true);
+    }
+  };
+
+  const roll = useCallback(
+    (request: RollRequest): void => {
+      client.run({ type: 'dice.roll', id: crypto.randomUUID(), ...request });
+    },
+    [client],
+  );
+  const find = (token: Token): void => {
+    setSelected(new Set([token.id]));
+    view?.centerOn(token);
+  };
+  const ownToken = Object.values(state.tokens).find(({ ownerId }) => ownerId === user.id);
+
+  useShortcuts({ client, state, user, scene, selection, onDuplicate: duplicate, onTool: setTool });
+
+  const dropFile = (event: DragEvent): void => {
     event.preventDefault();
     const file = event.dataTransfer.files.item(0);
-    if (file) void library.importWith(() => window.maptool.importMapFile(file));
+    if (file && isMaster) void mapImport.start(() => window.maptool.importMapFile(file));
   };
 
+  const tabs: readonly Tab[] = isMaster ? MASTER_TABS : PLAYER_TABS;
+  const tools: readonly Tool[] = isMaster ? MASTER_TOOLS : PLAYER_TOOLS;
+  const waitsForMap = isMaster && !scene;
   return (
     <div
       className="table"
       onDragOver={(event) => {
         event.preventDefault();
       }}
-      onDrop={importDropped}
+      onDrop={dropFile}
     >
       <div className="stage">
-        <MapCanvas tool={outlining ? 'cell' : 'pan'} onReady={setView} onOutline={applyOutline} />
-        {outlining && <p className="stage-hint">{t('grid.outline.onMap')}</p>}
-        {!active && (
+        <MapCanvas client={client} model={model} input={input} onReady={setView} />
+        <div ref={diceHost} className="dice-stage" />
+        {isOutlining && <p className="stage-hint">{t('grid.outline.onMap')}</p>}
+        {scene && feet !== undefined && (
+          <p className="stage-hint">{t('ruler.feet', { feet: String(Math.round(feet)) })}</p>
+        )}
+        {tool === 'fog' && scene && (
+          <FogOptions
+            t={t}
+            client={client}
+            scene={scene}
+            brush={fogBrush}
+            onBrushChange={setFogBrush}
+          />
+        )}
+        {!scene && (
           <div className="stage-empty">
-            <p>{t('table.empty.title')}</p>
-            <p className="hint">{t('table.empty.hint')}</p>
+            <p>{t(isMaster ? 'table.empty.title' : 'table.waiting.title')}</p>
+            <p className="hint">{t(isMaster ? 'table.empty.hint' : 'table.waiting.hint')}</p>
           </div>
         )}
       </div>
 
+      <div className="notices">
+        {status.status !== 'connected' && (
+          <div className="notice-card" role="alert">
+            {t(
+              status.status === 'failed'
+                ? `connection.${status.reason}`
+                : `connection.${status.status}`,
+            )}
+          </div>
+        )}
+        {recovered && <div className="notice-card">{t('campaigns.recovered')}</div>}
+        {isMaster && <DoorNotices t={t} client={client} state={state} />}
+        <FailureNotice t={t} client={client} />
+        {imageFailed && (
+          <div className="notice-card" role="alert">
+            {t('image.failed')}
+          </div>
+        )}
+      </div>
+      <RollNotices t={t} language={language} settled={settledRolls} />
+
       <EdgePanel side="left" label={t('panel.tools')}>
         <nav className="toolbar">
-          <button type="button" onClick={onExit}>
-            {t('table.back')}
-          </button>
+          {tools.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={tool === option}
+              title={t(`toolHint.${option}` as 'toolHint.select')}
+              onClick={() => {
+                setTool(option);
+              }}
+            >
+              {t(`tool.${option}` as 'tool.select')}
+            </button>
+          ))}
           <hr />
           <button
             type="button"
-            aria-pressed={tool === 'pan'}
+            disabled={!scene}
             onClick={() => {
-              setTool('pan');
+              view?.fit();
             }}
           >
-            {t('tool.pan')}
-          </button>
-          <button type="button" disabled={!active} onClick={() => view?.fit()}>
             {t('tool.fit')}
+          </button>
+          {ownToken && (
+            <button
+              type="button"
+              onClick={() => {
+                find(ownToken);
+              }}
+            >
+              {t('tool.myToken')}
+            </button>
+          )}
+          <button
+            type="button"
+            title="Ctrl+Z"
+            onClick={() => {
+              client.undo();
+            }}
+          >
+            {t('tool.undo')}
+          </button>
+          <button
+            type="button"
+            title="Ctrl+Y"
+            onClick={() => {
+              client.redo();
+            }}
+          >
+            {t('tool.redo')}
+          </button>
+          <hr />
+          {isMaster && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setDialog('players');
+                }}
+              >
+                {t('players.title')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDialog('saves');
+                }}
+              >
+                {t('saves.title')}
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              pickFile('.pdf', (file) => {
+                const open = async (): Promise<void> => {
+                  setPdf({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) });
+                };
+                void open();
+              });
+            }}
+          >
+            {t('tool.openPdf')}
+          </button>
+          <button type="button" onClick={onExit}>
+            {t('table.back')}
           </button>
         </nav>
       </EdgePanel>
 
       <EdgePanel
         side="right"
-        label={t('panel.maps')}
-        pinned={!active || library.importState.status !== 'idle' || Boolean(library.error)}
+        label={t('panel.game')}
+        pinned={waitsForMap || mapImport.state.status !== 'idle'}
       >
-        <div className="panel">
-          {library.error && <p role="alert">{t(library.error)}</p>}
-          <MapLibrary
-            t={t}
-            maps={library.maps}
-            activeId={activeId}
-            importState={library.importState}
-            onSelect={library.select}
-            onDelete={(id) => void library.remove(id)}
-            onImport={() => void library.importWith(window.maptool.pickAndImportMap)}
-            onCancelImport={() => void window.maptool.cancelMapImport()}
-          />
-          {active && (
-            <GridPanel
-              key={active.id}
-              t={t}
-              grid={active.grid}
-              outlining={outlining}
-              outlineCells={outlineCells}
-              onOutlineCellsChange={setOutlineCells}
-              onToggleOutlining={() => {
-                setTool(tool === 'cell' ? 'pan' : 'cell');
+        <div className="tabs" role="tablist">
+          {tabs.map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="tab"
+              aria-selected={tab === option}
+              onClick={() => {
+                setTab(option);
               }}
-              onChange={(grid) => void library.changeGrid(active.id, grid)}
+            >
+              {t(`tab.${option}`)}
+            </button>
+          ))}
+        </div>
+        <div className="panel" role="tabpanel">
+          {tab === 'scenes' && isMaster && (
+            <>
+              <ScenesPanel t={t} client={client} state={state} mapImport={mapImport} />
+              {scene && (
+                <GridPanel
+                  key={scene.id}
+                  t={t}
+                  grid={scene.grid}
+                  outlining={isOutlining}
+                  outlineCells={outlineCells}
+                  onOutlineCellsChange={setOutlineCells}
+                  onToggleOutlining={() => {
+                    setTool(isOutlining ? 'select' : 'cell');
+                  }}
+                  onChange={(grid) => {
+                    client.run({ type: 'scene.update', id: scene.id, patch: { grid } });
+                  }}
+                />
+              )}
+            </>
+          )}
+          {tab === 'tokens' && (
+            <TokensPanel
+              t={t}
+              state={state}
+              scene={scene}
+              selection={selection}
+              isMaster={isMaster}
+              onAddWithImage={() => {
+                choosePicture({ kind: 'new' });
+              }}
+              onAddPlain={() => {
+                if (scene) addTokens([newToken(scene, center(), { name: t('tokens.newName') })]);
+              }}
+              onReuse={({ name, imageId, shape, frameColor, size, hitPoints }) => {
+                if (!scene) return;
+                const full = hitPoints && { ...hitPoints, current: hitPoints.max, temporary: 0 };
+                const look = { name, imageId, shape, frameColor, size, hitPoints: full };
+                addTokens([newToken(scene, center(), look)]);
+              }}
+              onFind={find}
             />
           )}
+          {tab === 'characters' && (
+            <CharactersPanel
+              t={t}
+              client={client}
+              state={state}
+              user={user}
+              scene={scene}
+              onOpen={setSheetId}
+              onPlace={placeCharacter}
+            />
+          )}
+          {tab === 'journal' && <JournalPanel t={t} language={language} rolls={state.rolls} />}
         </div>
       </EdgePanel>
+
+      <EdgePanel side="bottom" label={t('dice.title')}>
+        <DiceTray t={t} language={language} isMaster={isMaster} onRoll={roll} />
+        <label className="check dice-animation">
+          <input
+            type="checkbox"
+            checked={settings.diceAnimation}
+            onChange={(event) => {
+              onSettingsChange({ diceAnimation: event.target.checked });
+            }}
+          />
+          {t('dice.animation')}
+        </label>
+      </EdgePanel>
+
+      {openCharacter && (
+        <SheetWindow
+          t={t}
+          language={language}
+          character={openCharacter}
+          onChange={(patch) => {
+            client.run({ type: 'character.update', id: openCharacter.id, patch });
+          }}
+          onRoll={roll}
+          onPortrait={(portraitId) => {
+            client.run({ type: 'character.portrait', id: openCharacter.id, portraitId });
+          }}
+          onClose={() => {
+            setSheetId(undefined);
+          }}
+        />
+      )}
+      {menu && menuToken && (
+        <TokenMenu
+          t={t}
+          client={client}
+          state={state}
+          user={user}
+          token={menuToken}
+          ids={[...selection]}
+          at={menu.at}
+          onClose={() => {
+            setMenu(undefined);
+          }}
+          onOpenSheet={() => {
+            openToken(menuToken);
+          }}
+          onProperties={() => {
+            setEditedId(menuToken.id);
+          }}
+          onDuplicate={() => {
+            duplicate([...selection]);
+          }}
+        />
+      )}
+      {editedToken && (
+        <TokenDialog
+          key={editedToken.id}
+          t={t}
+          state={state}
+          token={editedToken}
+          isMaster={isMaster}
+          onChange={(patch) => {
+            client.run({ type: 'token.update', ids: [editedToken.id], patch });
+          }}
+          onPickImage={() => {
+            choosePicture({ kind: 'token', token: editedToken });
+          }}
+          onClose={() => {
+            setEditedId(undefined);
+          }}
+        />
+      )}
+      {picture && (
+        <TokenImageDialog
+          t={t}
+          file={picture.file}
+          initialShape={picture.target.kind === 'token' ? picture.target.token.shape : 'circle'}
+          initialFrameColor={
+            picture.target.kind === 'token' ? picture.target.token.frameColor : DEFAULT_FRAME_COLOR
+          }
+          onCancel={() => {
+            setPicture(undefined);
+          }}
+          onConfirm={(result) => void applyPicture(picture, result)}
+        />
+      )}
+      {dialog === 'players' && (
+        <PlayersDialog
+          t={t}
+          client={client}
+          state={state}
+          onClose={() => {
+            setDialog(undefined);
+          }}
+        />
+      )}
+      {dialog === 'saves' && (
+        <SavesDialog
+          t={t}
+          language={language}
+          onClose={() => {
+            setDialog(undefined);
+          }}
+        />
+      )}
+      {pdf && (
+        <PdfWindow
+          t={t}
+          pdf={pdf}
+          onClose={() => {
+            setPdf(undefined);
+          }}
+        />
+      )}
     </div>
   );
 }

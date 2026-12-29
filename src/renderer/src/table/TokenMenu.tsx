@@ -17,7 +17,8 @@ interface TokenMenuProps {
   readonly ids: readonly string[];
   readonly at: Point;
   readonly onClose: () => void;
-  readonly onOpen: () => void;
+  readonly onOpenSheet: () => void;
+  readonly onProperties: () => void;
   readonly onDuplicate: () => void;
 }
 
@@ -35,7 +36,8 @@ export function TokenMenu({
   ids,
   at,
   onClose,
-  onOpen,
+  onOpenSheet,
+  onProperties,
   onDuplicate,
 }: TokenMenuProps): ReactElement | null {
   const ref = useRef<HTMLDivElement>(null);
@@ -104,7 +106,7 @@ export function TokenMenu({
           }}
         />
       )}
-      <div className="conditions" role="group" aria-label={t('token.conditions')}>
+      <div className="conditions" role="group" aria-label={t('sheet.conditions')}>
         {CONDITIONS.map((condition) => (
           <button
             key={condition}
@@ -114,13 +116,18 @@ export function TokenMenu({
               toggleCondition(condition);
             }}
           >
-            {t(`condition.${condition}`)}
+            {t(`sheet.condition.${condition}`)}
           </button>
         ))}
       </div>
       <div className="menu-actions">
-        <button type="button" onClick={run(onOpen)}>
-          {t(token.characterId ? 'token.openSheet' : 'token.properties')}
+        {token.characterId && (
+          <button type="button" onClick={run(onOpenSheet)}>
+            {t('token.openSheet')}
+          </button>
+        )}
+        <button type="button" onClick={run(onProperties)}>
+          {t('token.properties')}
         </button>
         <button
           type="button"

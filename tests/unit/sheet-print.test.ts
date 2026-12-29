@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { splitBold } from '@shared/bold-text';
 import { escapeHtml } from '@shared/html';
-import { translate } from '@shared/i18n';
+import { translate } from '@shared/locale';
 import { EMPTY_SHEET, TEXT_SECTIONS } from '@shared/rules/character';
 import { importLssJson } from '@shared/rules/import-lss';
 import { renderSheetHtml } from '@shared/sheet-print';

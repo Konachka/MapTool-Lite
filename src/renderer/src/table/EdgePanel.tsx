@@ -1,7 +1,7 @@
 import type { PointerEvent, ReactElement, ReactNode } from 'react';
 
 interface EdgePanelProps {
-  readonly side: 'left' | 'right';
+  readonly side: 'left' | 'right' | 'bottom';
   /** Shown on the small tab that marks where the panel hides. */
   readonly label: string;
   /** Keeps the panel open, for messages the user must not miss. */
@@ -10,7 +10,8 @@ interface EdgePanelProps {
 }
 
 /** Fields that are typed into or open a pop-up of their own; the panel waits until they are done. */
-const FIELDS_IN_USE = 'input[type="number"], input[type="color"]';
+const FIELDS_IN_USE =
+  'input[type="number"], input[type="color"], input[type="text"], input[type="search"], select';
 
 /** A button keeps the focus after a click, which would hold the panel open over the map. */
 function releaseFocus({ currentTarget }: PointerEvent<HTMLElement>): void {
