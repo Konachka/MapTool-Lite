@@ -154,9 +154,7 @@ export class MapView {
   }
 
   /** Where a point of the map is, in CSS pixels from the corner of the canvas. */
-  toScreen(point: Point): Point {
-    return worldToScreen(this.#camera, this.viewport, point);
-  }
+  readonly toScreen = (point: Point): Point => worldToScreen(this.#camera, this.viewport, point);
 
   setSketch(sketch: Sketch | undefined): void {
     this.#sketch = sketch;

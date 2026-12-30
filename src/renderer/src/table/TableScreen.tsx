@@ -141,7 +141,7 @@ function Table({
   const [picture, setPicture] = useState<{ readonly file: File; readonly target: ImageTarget }>();
   const [imageFailed, setImageFailed] = useState(false);
   const mapImport = useMapImport(client);
-  const [diceHost, settledRolls] = useDice(client, state, settings.diceAnimation);
+  const [diceHost, settledRolls] = useDice(client, state, view, settings.diceAnimation);
 
   const scene = activeScene(state);
   const model = useMemo(() => sceneModel(state, user, t), [state, user, t]);
