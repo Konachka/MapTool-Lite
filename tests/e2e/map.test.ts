@@ -66,9 +66,9 @@ test('imports a map, zooms to full detail, fits the grid and keeps it after a re
     await expect(canvas).toHaveAttribute('data-level', String(maxLevelOf(MAP)));
     await expect(canvas).toHaveAttribute('data-pending', '0');
 
-    await page.mouse.down();
+    await page.mouse.down({ button: 'middle' });
     await page.mouse.move(box.x + 100, box.y + 100, { steps: 10 });
-    await page.mouse.up();
+    await page.mouse.up({ button: 'middle' });
     await expect(canvas).toHaveAttribute('data-pending', '0');
     await test.step('zoomed and panned', () =>
       page.screenshot({ path: 'test-results/map-close.png' }));

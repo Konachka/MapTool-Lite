@@ -45,7 +45,16 @@ test('the Game Master measures, uses the keyboard and goes back in time', async 
     await expect.poll(() => hoverAt(page, ...NEXT_CELL)).toBe('movable');
     await page.keyboard.press('Control+d');
     await expect(listed).toHaveCount(2);
-    await page.keyboard.press('Delete');
+
+    const chosen = page.locator('.item-list [aria-pressed="true"]');
+    await expect(chosen).toHaveCount(1);
+    await drag(page, [750, 750], [1180, 1500]);
+    await expect(chosen).toHaveCount(1);
+    await drag(page, [750, 750], [1600, 1600]);
+    await expect(chosen).toHaveCount(2);
+    await page.mouse.click(...(await toScreen(page, 350, 350)));
+    await expect(chosen).toHaveCount(0);
+    await page.keyboard.press('Control+z');
     await expect(listed).toHaveCount(1);
 
     await openPanel(page, 'left');
@@ -55,9 +64,24 @@ test('the Game Master measures, uses the keyboard and goes back in time', async 
     await page.mouse.down();
     await page.mouse.move(...(await toScreen(page, 1050, 750)), { steps: 5 });
     await expect(page.getByText('25 фт.')).toBeVisible();
-    await page.screenshot({ path: 'test-results/m-ruler.png' });
+    await page.keyboard.press('Space');
+    await page.mouse.move(...(await toScreen(page, 550, 750)), { steps: 5 });
+    await expect(page.getByText('50 фт.')).toBeVisible();
     await page.mouse.up();
     await page.keyboard.press('Escape');
+
+    // Round a corner: three cells up and two to the left, though the straight way is three.
+    await page.mouse.move(...(await toScreen(page, ...NEXT_CELL)));
+    await page.mouse.down();
+    await page.mouse.move(...(await toScreen(page, 1150, 750)), { steps: 5 });
+    await page.keyboard.press('Space');
+    await page.mouse.move(...(await toScreen(page, 950, 750)), { steps: 5 });
+    await expect(page.getByText('25 фт.')).toBeVisible();
+    await page.screenshot({ path: 'test-results/m-route.png' });
+    await page.mouse.up();
+    await expect.poll(() => hoverAt(page, 950, 750)).toBe('movable');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => hoverAt(page, ...NEXT_CELL)).toBe('movable');
 
     await openPanel(page, 'left');
     await page.getByRole('button', { name: 'Сохранения' }).click();

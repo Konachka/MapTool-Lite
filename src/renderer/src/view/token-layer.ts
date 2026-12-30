@@ -190,7 +190,9 @@ export class TokenLayer {
     const onScreen = side * scale;
     const isDead = token.conditions.includes('dead');
     container.position.set(shown.x, shown.y);
-    container.alpha = token.hidden ? HIDDEN_OPACITY : 1;
+    // Only its owner and the Master ever receive an invisible token.
+    const isUnseen = token.hidden || token.conditions.includes('invisible');
+    container.alpha = isUnseen ? HIDDEN_OPACITY : 1;
     picture.setSize(side);
     picture.angle = token.rotation;
     picture.alpha = isDead ? DEAD_OPACITY : 1;

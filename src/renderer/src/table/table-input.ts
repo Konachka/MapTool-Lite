@@ -30,6 +30,8 @@ export interface InputContext {
   readonly fogBrush: FogBrush;
   readonly pen: Pen;
   readonly selection: ReadonlySet<string>;
+  /** Multiplies what one notch of the wheel does. */
+  readonly zoomSpeed: number;
   readonly onSelect: (ids: ReadonlySet<string>) => void;
   readonly onOutline: (from: Point, to: Point) => void;
   /** Distance in feet to show next to the pointer, or undefined to hide it. */
@@ -49,6 +51,8 @@ interface Gesture {
   readonly move: (screen: Point, world: Point, free: boolean) => void;
   readonly end: (world: Point, free: boolean) => void;
   readonly cancel: () => void;
+  /** The space bar: the rest of the way is measured from here, so that it can go round a corner. */
+  readonly turn?: () => void;
 }
 
 const MouseButton = { Left: 0, Middle: 1, Right: 2 } as const;
@@ -92,6 +96,8 @@ export class TableInput {
     host.addEventListener('pointercancel', this.cancel, { signal });
     host.addEventListener('dblclick', this.#open, { signal });
     host.addEventListener('contextmenu', this.#menu, { signal });
+    // Captured, or the space bar would also press whichever button was clicked last.
+    window.addEventListener('keydown', this.#key, { signal, capture: true });
     // Not passive, or the page itself would zoom together with the map.
     host.addEventListener('wheel', this.#wheel, { signal, passive: false });
   }
@@ -165,11 +171,19 @@ export class TableInput {
     gesture?.end(this.view.toWorld(this.#local(event)), event.altKey);
   };
 
+  readonly #key = (event: KeyboardEvent): void => {
+    if (event.code !== 'Space' || !this.#gesture) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) this.#gesture.turn?.();
+  };
+
   readonly #wheel = (event: WheelEvent): void => {
     event.preventDefault();
     const isLines = event.deltaMode === WheelEvent.DOM_DELTA_LINE;
     const pixels = isLines ? event.deltaY * PIXELS_PER_LINE : event.deltaY;
-    this.view.zoom(Math.exp(-pixels * WHEEL_SENSITIVITY), this.#local(event));
+    const speed = WHEEL_SENSITIVITY * (this.#context?.zoomSpeed ?? 1);
+    this.view.zoom(Math.exp(-pixels * speed), this.#local(event));
   };
 
   readonly #open = (event: MouseEvent): void => {
@@ -203,12 +217,17 @@ export class TableInput {
     };
   }
 
-  /** Press on a token picks it up; elsewhere it moves the map, or with Shift draws a frame. */
+  /**
+   * Press on a token picks it up. Elsewhere the Master draws a frame around tokens, since the middle
+   * button moves the map; a player, who has one token, moves the map with either button.
+   */
   #select(context: InputContext, scene: Scene, pressed: PressedAt, additive: boolean): Gesture {
     const { selection, onSelect } = context;
     const token = this.view.tokenAt(pressed.world);
     if (!token) {
-      if (additive) return this.#frameSelect(context, scene, pressed);
+      if (additive || context.user.role === 'master') {
+        return this.#frameSelect(context, scene, pressed, additive);
+      }
       const pan = this.#pan(pressed);
       return {
         ...pan,
@@ -227,7 +246,12 @@ export class TableInput {
     return this.#carry(context, scene, pressed, token, picked);
   }
 
-  #frameSelect(context: InputContext, scene: Scene, { world: from }: PressedAt): Gesture {
+  #frameSelect(
+    context: InputContext,
+    scene: Scene,
+    { world: from }: PressedAt,
+    additive: boolean,
+  ): Gesture {
     return {
       move: (_screen, to) => {
         this.view.setSketch({ kind: 'rectangle', from, to });
@@ -236,11 +260,17 @@ export class TableInput {
         this.view.setSketch(undefined);
         const [left, right] = [Math.min(from.x, to.x), Math.max(from.x, to.x)];
         const [top, bottom] = [Math.min(from.y, to.y), Math.max(from.y, to.y)];
-        const inside = Object.values(context.state.tokens).filter(
-          ({ sceneId, x, y }) =>
-            sceneId === scene.id && x >= left && x <= right && y >= top && y <= bottom,
-        );
-        context.onSelect(new Set([...context.selection, ...inside.map(({ id }) => id)]));
+        const inside = Object.values(context.state.tokens).filter(({ sceneId, x, y, size }) => {
+          // Touching is enough: nobody has to draw round the whole of a dragon.
+          const radius = (SIZE_CELLS[size] * scene.grid.size) / 2;
+          const nearest = {
+            x: Math.min(right, Math.max(left, x)),
+            y: Math.min(bottom, Math.max(top, y)),
+          };
+          return sceneId === scene.id && distance(nearest, { x, y }) < radius;
+        });
+        const kept = additive ? context.selection : [];
+        context.onSelect(new Set([...kept, ...inside.map(({ id }) => id)]));
       },
       cancel: () => {
         this.view.setSketch(undefined);
@@ -262,18 +292,25 @@ export class TableInput {
     if (!carried.some(({ id }) => id === lead.id)) return this.#pan(pressed);
     let isMoving = false;
     let sentAt = 0;
+    /** Where the leading token would stand if it were put down now. */
+    let target: Point = lead;
+    const route = new Route(scene.grid, lead);
 
     /** The whole group keeps its formation: only the token under the pointer meets the grid. */
     const shift = (world: Point, free: boolean): Point => {
-      const target = {
+      const hand = {
         x: lead.x + world.x - pressed.world.x,
         y: lead.y + world.y - pressed.world.y,
       };
-      const placed = free ? target : snapTokenCenter(scene.grid, target, SIZE_CELLS[lead.size]);
+      const placed = free ? hand : snapTokenCenter(scene.grid, hand, SIZE_CELLS[lead.size]);
       return { x: placed.x - lead.x, y: placed.y - lead.y };
     };
     const placeAll = (by: Point): readonly (Point & { readonly id: string })[] =>
       carried.map(({ id, x, y }) => ({ id, x: x + by.x, y: y + by.y }));
+    const show = (): void => {
+      this.view.setSketch({ kind: 'path', points: route.to(target) });
+      onMeasure(route.cells(target) * FEET_PER_CELL);
+    };
     const putDown = (): void => {
       onMeasure(undefined);
       this.view.setSketch(undefined);
@@ -296,9 +333,8 @@ export class TableInput {
           this.view.holdToken(id, { x, y }, true);
         });
         const by = shift(world, free);
-        const target = { x: lead.x + by.x, y: lead.y + by.y };
-        this.view.setSketch({ kind: 'line', from: lead, to: target });
-        onMeasure(distanceInCells(scene.grid, lead, target) * FEET_PER_CELL);
+        target = { x: lead.x + by.x, y: lead.y + by.y };
+        show();
         const now = performance.now();
         if (now - sentAt < SEND_EVERY_MS) return;
         sentAt = now;
@@ -324,6 +360,11 @@ export class TableInput {
         }, DROP_TIMEOUT_MS);
       },
       cancel: putBack,
+      turn: () => {
+        if (!isMoving) return;
+        route.turnAt(target);
+        show();
+      },
     };
   }
 
@@ -332,14 +373,23 @@ export class TableInput {
       onMeasure(undefined);
       this.view.setSketch(undefined);
     };
+    const route = new Route(grid, from);
+    let end = from;
+    const show = (): void => {
+      this.view.setSketch({ kind: 'path', points: route.to(end) });
+      onMeasure(Math.round(route.cells(end)) * FEET_PER_CELL);
+    };
     return {
       move: (_screen, to) => {
-        this.view.setSketch({ kind: 'line', from, to });
-        const feet = distanceInCells(grid, from, to) * FEET_PER_CELL;
-        onMeasure(Math.round(feet / FEET_PER_CELL) * FEET_PER_CELL);
+        end = to;
+        show();
       },
       end: stop,
       cancel: stop,
+      turn: () => {
+        route.turnAt(end);
+        show();
+      },
     };
   }
 
@@ -481,6 +531,34 @@ export class TableInput {
         this.view.setSketch(undefined);
       },
     };
+  }
+}
+
+/** A way with corners: from the start through every point where the space bar was pressed. */
+class Route {
+  #corners: readonly Point[];
+
+  constructor(
+    private readonly grid: Scene['grid'],
+    start: Point,
+  ) {
+    this.#corners = [start];
+  }
+
+  turnAt(point: Point): void {
+    const last = this.#corners.at(-1);
+    if (last?.x !== point.x || last.y !== point.y) this.#corners = [...this.#corners, point];
+  }
+
+  to(end: Point): readonly Point[] {
+    return [...this.#corners, end];
+  }
+
+  cells(end: Point): number {
+    return this.to(end).reduce((sum, point, index, points) => {
+      const previous = points[index - 1];
+      return previous ? sum + distanceInCells(this.grid, previous, point) : sum;
+    }, 0);
   }
 }
 

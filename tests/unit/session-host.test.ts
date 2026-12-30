@@ -261,6 +261,15 @@ describe('dragging and pointing', () => {
     expect(master.messages.filter(({ type }) => type === 'drag')).toHaveLength(1);
   });
 
+  test('the way of an invisible friend is not shown, even in a battle', () => {
+    const { host, master } = start();
+    const { client } = joinAsHero(host, master);
+    master.command({ type: 'token.update', ids: ['friend'], patch: { conditions: ['invisible'] } });
+    master.command({ type: 'battle.join', tokenIds: ['friend'] });
+    drag(master, 'friend', 640);
+    expect(client.last('drag')).toBeUndefined();
+  });
+
   test('hidden tokens and tokens entering the fog are not betrayed', () => {
     const { host, master } = start();
     const { client } = joinAsHero(host, master);

@@ -7,6 +7,7 @@ import {
   BATTLE_KEY,
   CAMPAIGN_KEY,
   tokenHitPoints,
+  UNKNOWN_PLACE,
   type Battle,
   type GameState,
   type Token,
@@ -36,13 +37,24 @@ export function visibleState(state: GameState, user: User): GameState {
   const scene = isCurtainClosed ? undefined : activeScene(state);
   const fog = scene ? sceneFog(state, scene.id) : [];
 
+  const isInvisible = ({ ownerId, conditions }: Token): boolean =>
+    ownerId !== user.id && conditions.includes('invisible');
   const isTokenVisible = (token: Token): boolean =>
     token.sceneId === scene?.id &&
     !token.hidden &&
+    !isInvisible(token) &&
     (!scene.fogEnabled || token.ownerId === user.id || isRevealed(fog, token));
 
+  const battle = scene && activeBattle(state);
+  /** An invisible friend is off the map, but the party still knows when their turn comes. */
+  const isKnownFighter = (token: Token): boolean =>
+    token.ownerId !== null &&
+    !token.hidden &&
+    isInvisible(token) &&
+    battle?.entries.some(({ tokenId }) => tokenId === token.id) === true;
+
   const tokens = Object.values(state.tokens)
-    .filter(isTokenVisible)
+    .filter((token) => isTokenVisible(token) || isKnownFighter(token))
     .map((token): readonly [string, Token] => {
       const isOwn = token.ownerId === user.id;
       return [
@@ -54,12 +66,12 @@ export function visibleState(state: GameState, user: User): GameState {
           hitPoints: isOwn ? tokenHitPoints(state, token) : null,
           creatureId: null,
           characterId: isOwn ? token.characterId : null,
+          ...(isInvisible(token) ? { sceneId: UNKNOWN_PLACE, x: 0, y: 0, rotation: 0 } : {}),
         },
       ];
     });
 
   const seen: Readonly<Record<string, Token>> = Object.fromEntries(tokens);
-  const battle = scene && activeBattle(state);
   const drawings = scene
     ? sceneDrawings(state, scene.id).filter(
         ({ authorId, points }) =>

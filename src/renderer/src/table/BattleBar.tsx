@@ -73,7 +73,7 @@ export function BattleBar({
               className="quiet"
               title={token.name}
               aria-current={token.id === battle.turnId ? 'step' : undefined}
-              data-hidden={token.hidden}
+              data-hidden={token.hidden || token.conditions.includes('invisible')}
               data-dead={token.conditions.includes('dead') || token.hitPoints?.current === 0}
               ref={(button) => {
                 // A long line of monsters scrolls; whoever acts must stay in sight.

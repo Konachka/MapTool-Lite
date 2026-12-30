@@ -261,6 +261,9 @@ export const GameStateSchema = z.object({
 export const CAMPAIGN_KEY = 'campaign';
 export const BATTLE_KEY = 'battle';
 
+/** The scene of a token that a player knows of, but whose place must not be told. */
+export const UNKNOWN_PLACE = 'unknown-place';
+
 export const createGameState = (id: string, name: string): GameState => ({
   campaign: { [CAMPAIGN_KEY]: { id, name, activeSceneId: null, curtain: false } },
   scenes: {},

@@ -40,8 +40,8 @@ export const tableRu = {
   'tool.undo': 'Отменить',
   'tool.redo': 'Повторить',
   'toolHint.select':
-    'Перетаскивайте токены и карту. Shift — выбрать несколько. Правая кнопка — меню токена.',
-  'toolHint.ruler': 'Проведите линию, чтобы узнать расстояние',
+    'Перетаскивайте токены. Пробел во время движения — точка поворота. Правая кнопка — меню токена.',
+  'toolHint.ruler': 'Проведите линию, чтобы узнать расстояние. Пробел — точка поворота',
   'toolHint.pointer': 'Щёлкните по карте, и все увидят это место',
   'toolHint.fog': 'Откройте игрокам часть карты',
   'ruler.feet': '{feet} фт.',
@@ -244,8 +244,8 @@ export const tableEn = {
   'tool.undo': 'Undo',
   'tool.redo': 'Redo',
   'toolHint.select':
-    'Drag tokens and the map. Shift selects several. The right button opens a token menu.',
-  'toolHint.ruler': 'Draw a line to measure a distance',
+    'Drag tokens. Space while dragging marks a corner. The right button opens a token menu.',
+  'toolHint.ruler': 'Draw a line to measure a distance. Space marks a corner',
   'toolHint.pointer': 'Click the map and everyone will see the place',
   'toolHint.fog': 'Open a part of the map to the players',
   'ruler.feet': '{feet} ft',

@@ -40,6 +40,8 @@ interface Stage {
 }
 
 const BACKGROUND = '#18211f';
+/** Physical pixels per CSS pixel at which weak computers draw a sharp enough map. */
+const ECONOMY_RATIO = 0.75;
 /** Below this the lines merge into a solid colour and only hide the map. */
 const MIN_CELL_ON_SCREEN = 5;
 
@@ -71,6 +73,8 @@ export class MapView {
   #sketch: Sketch | undefined;
   #frame: number | undefined;
   #isDestroyed = false;
+  #isEconomical = false;
+  readonly #watchers = new Set<() => void>();
 
   private constructor(
     app: Application,
@@ -135,6 +139,25 @@ export class MapView {
     this.#invalidate();
   }
 
+  setEconomy(isEconomical: boolean): void {
+    if (this.#isEconomical === isEconomical) return;
+    this.#isEconomical = isEconomical;
+    this.#resize();
+  }
+
+  /** Calls back whenever the map may have moved on the screen. Returns how to stop. */
+  watch(listener: () => void): () => void {
+    this.#watchers.add(listener);
+    return () => {
+      this.#watchers.delete(listener);
+    };
+  }
+
+  /** Where a point of the map is, in CSS pixels from the corner of the canvas. */
+  toScreen(point: Point): Point {
+    return worldToScreen(this.#camera, this.viewport, point);
+  }
+
   setSketch(sketch: Sketch | undefined): void {
     this.#sketch = sketch;
     this.#invalidate();
@@ -160,7 +183,7 @@ export class MapView {
   }
 
   fit(): void {
-    if (this.#stage) this.#moveCamera(fitCamera(this.#stage.scene, this.#viewport));
+    if (this.#stage) this.#moveCamera(fitCamera(this.#stage.scene, this.viewport));
   }
 
   centerOn(point: Point): void {
@@ -173,18 +196,22 @@ export class MapView {
 
   zoom(factor: number, anchor: Point): void {
     if (!this.#stage) return;
-    this.#moveCamera(zoomAt(this.#camera, this.#stage.scene, this.#viewport, anchor, factor));
+    this.#moveCamera(zoomAt(this.#camera, this.#stage.scene, this.viewport, anchor, factor));
   }
 
   toWorld(point: Point): Point {
-    return screenToWorld(this.#camera, this.#viewport, point);
+    return screenToWorld(this.#camera, this.viewport, point);
   }
 
   get camera(): Camera {
     return this.#camera;
   }
 
-  get #viewport(): Size {
+  get #pixelRatio(): number {
+    return this.#isEconomical ? ECONOMY_RATIO : window.devicePixelRatio;
+  }
+
+  get viewport(): Size {
     return { width: this.#app.screen.width, height: this.#app.screen.height };
   }
 
@@ -212,14 +239,14 @@ export class MapView {
 
   #moveCamera(camera: Camera): void {
     if (!this.#stage) return;
-    this.#camera = constrainCamera(camera, this.#stage.scene, this.#viewport);
+    this.#camera = constrainCamera(camera, this.#stage.scene, this.viewport);
     this.#invalidate();
   }
 
   #resize(): void {
     const { clientWidth, clientHeight } = this.host;
     if (!clientWidth || !clientHeight) return; // minimised window
-    this.#app.renderer.resize(clientWidth, clientHeight, window.devicePixelRatio);
+    this.#app.renderer.resize(clientWidth, clientHeight, this.#pixelRatio);
     this.#moveCamera(this.#camera);
     this.#draw(); // the resized canvas is blank until drawn; waiting a frame would flicker
   }
@@ -236,7 +263,7 @@ export class MapView {
     if (this.#frame !== undefined) cancelAnimationFrame(this.#frame);
     this.#frame = undefined;
     const { scale, center } = this.#camera;
-    const viewport = this.#viewport;
+    const viewport = this.viewport;
     [this.#world, this.#overWorld].forEach((container) => {
       container.scale.set(scale);
       container.position.set(
@@ -244,7 +271,7 @@ export class MapView {
         viewport.height / 2 - center.y * scale,
       );
     });
-    this.#stage?.tiles.update(this.#camera, viewport, window.devicePixelRatio);
+    this.#stage?.tiles.update(this.#camera, viewport, this.#pixelRatio);
     const isGliding = this.#stage?.tokens.draw(scale) ?? false;
     this.#gridLines.clear();
     if (this.#stage) this.#drawGrid(this.#stage.scene, this.#stage.scene.grid);
@@ -253,13 +280,16 @@ export class MapView {
     if (this.#sketch) drawSketch(this.#overlay, this.#sketch, toScreen, scale);
     const isPointing = this.#pointers.draw(toScreen, performance.now());
     this.#app.render();
+    this.#watchers.forEach((listener) => {
+      listener();
+    });
     if (this.#stage) this.onDraw({ ...this.#stage.tiles.stats, scale, center });
     if (isGliding || isPointing) this.#invalidate();
   }
 
   #drawGrid(map: Size, grid: Grid): void {
     if (!grid.visible || grid.size * this.#camera.scale < MIN_CELL_ON_SCREEN) return;
-    const viewport = this.#viewport;
+    const viewport = this.viewport;
     const from = this.toWorld({ x: 0, y: 0 });
     const to = this.toWorld({ x: viewport.width, y: viewport.height });
     const left = Math.max(0, from.x);

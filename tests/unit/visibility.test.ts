@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { isAreaRevealed, isRevealed, sceneFog } from '@shared/game/fog';
-import type { FogShape, GameState } from '@shared/game/state';
+import { UNKNOWN_PLACE, type FogShape, type GameState } from '@shared/game/state';
 import { visibleState } from '@shared/game/visibility';
 import { ANNA, BORIS, MASTER, play, tavern } from './game-fixtures';
 
@@ -136,5 +136,46 @@ describe('fog', () => {
       'tavern',
     );
     expect(isAreaRevealed(closed, area(2900, 2400, 200))).toBe(false);
+  });
+});
+
+describe('invisibility', () => {
+  const vanish = (state: GameState, id: string): GameState =>
+    play(state, MASTER, {
+      type: 'token.update',
+      ids: [id],
+      patch: { conditions: ['invisible'] },
+    });
+
+  test('a hero is seen only by the owner and the Master', () => {
+    const state = vanish(tavern(), 'hero');
+    expect(visibleState(state, ANNA).tokens['hero']).toMatchObject({ x: 500, sceneId: 'tavern' });
+    expect(visibleState(state, MASTER).tokens['hero']).toMatchObject({ x: 500 });
+    expect(visibleState(state, BORIS).tokens['hero']).toBeUndefined();
+  });
+
+  test('a monster is seen by the Master alone, and is missing from the order of turns', () => {
+    const state = vanish(
+      play(tavern(), MASTER, { type: 'battle.join', tokenIds: ['goblin', 'friend'] }),
+      'goblin',
+    );
+    const seen = visibleState(state, ANNA);
+    expect(JSON.stringify([seen.tokens, seen.battle])).not.toContain('goblin');
+    expect(visibleState(state, MASTER).tokens['goblin']).toBeDefined();
+  });
+
+  test('in a battle others keep the turn of an invisible hero, but not the place', () => {
+    const state = vanish(
+      play(
+        tavern(),
+        MASTER,
+        { type: 'battle.join', tokenIds: ['hero', 'goblin'] },
+        { type: 'battle.turn', tokenId: 'hero' },
+      ),
+      'hero',
+    );
+    const seen = visibleState(state, BORIS);
+    expect(seen.battle['battle']?.turnId).toBe('hero');
+    expect(seen.tokens['hero']).toMatchObject({ name: 'hero', sceneId: UNKNOWN_PLACE, x: 0, y: 0 });
   });
 });

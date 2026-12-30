@@ -363,7 +363,9 @@ export class SessionHost {
     this.#others(session).forEach(({ client, user, seen }) => {
       const tokens = allowed.filter(
         (move) =>
-          seen?.tokens[move.id] &&
+          // One who is invisible is known to others, but not where they are.
+          scene &&
+          seen?.tokens[move.id]?.sceneId === scene.id &&
           // Otherwise a monster dragged into the dark would still be seen on its way there.
           (user.role === 'master' ||
             !fog ||

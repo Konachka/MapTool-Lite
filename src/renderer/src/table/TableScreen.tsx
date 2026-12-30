@@ -179,6 +179,7 @@ function Table({
     fogBrush,
     pen,
     selection,
+    zoomSpeed: settings.zoomSpeed,
     onSelect: setSelected,
     onOutline: applyOutline,
     onMeasure: setFeet,
@@ -262,6 +263,7 @@ function Table({
     [client],
   );
   const find = (token: Token): void => {
+    if (token.sceneId !== scene?.id) return;
     setSelected(new Set([token.id]));
     view?.centerOn(token);
   };
