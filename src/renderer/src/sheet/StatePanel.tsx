@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { clamp } from '@shared/geometry';
 import { CONDITIONS } from '@shared/rules/conditions';
+import { ConditionIcon } from '../conditions/ConditionIcon';
 import { CheckField, Stepper } from './fields';
 import type { SheetPartProps } from './sheet-context';
 
@@ -95,6 +96,7 @@ export function StatePanel(props: SheetPartProps): ReactElement {
               }));
             }}
           >
+            <ConditionIcon condition={condition} />
             {t(`sheet.condition.${condition}`)}
           </button>
         ))}
