@@ -22,6 +22,8 @@ type Screen =
   | { readonly name: Menu }
   | { readonly name: 'table'; readonly client: GameClient; readonly recovered: boolean };
 
+const WRITE_DELAY_MS = 150;
+
 export function App({ version, initialSettings }: AppProps): ReactElement {
   const [settings, setSettings] = useState(initialSettings);
   const latestSettings = useRef(initialSettings);
@@ -35,25 +37,41 @@ export function App({ version, initialSettings }: AppProps): ReactElement {
     document.documentElement.lang = language;
   }, [language]);
 
-  const storeSettings = useCallback(async (patch: Partial<Settings>): Promise<void> => {
-    // Not from the last render: the window reports its full screen in the middle of other changes.
-    const updated = { ...latestSettings.current, ...patch };
-    latestSettings.current = updated;
-    setSettings(updated);
+  const writing = useRef<number>(undefined);
+  const writeSettings = useCallback(async (): Promise<void> => {
     try {
-      await window.maptool.saveSettings(updated);
+      await window.maptool.saveSettings(latestSettings.current);
       setSaveFailed(false);
     } catch (error) {
       console.error('Saving settings failed', error);
       setSaveFailed(true);
     }
   }, []);
-  useEffect(
-    () => window.maptool.onFullscreenChange((fullscreen) => void storeSettings({ fullscreen })),
-    [storeSettings],
+  const storeSettings = useCallback(
+    (patch: Partial<Settings>): void => {
+      // Not from the last render: the window reports its full screen in the middle of other changes.
+      const updated = { ...latestSettings.current, ...patch };
+      latestSettings.current = updated;
+      setSettings(updated);
+      // A colour being picked changes many times a second; the disk needs only the last one.
+      window.clearTimeout(writing.current);
+      writing.current = window.setTimeout(() => void writeSettings(), WRITE_DELAY_MS);
+    },
+    [writeSettings],
   );
+  useEffect(() => {
+    const unsubscribe = window.maptool.onFullscreenChange((fullscreen) => {
+      storeSettings({ fullscreen });
+    });
+    const writeNow = (): void => void writeSettings();
+    window.addEventListener('pagehide', writeNow);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('pagehide', writeNow);
+    };
+  }, [storeSettings, writeSettings]);
   const changeSettings = async ({ fullscreen, ...patch }: Partial<Settings>): Promise<void> => {
-    if (Object.keys(patch).length) await storeSettings(patch);
+    if (Object.keys(patch).length) storeSettings(patch);
     // Stored when the window reports back, so the setting never says what did not happen.
     if (fullscreen !== undefined) await window.maptool.setFullscreen(fullscreen);
   };

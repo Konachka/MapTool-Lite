@@ -190,6 +190,10 @@ function Table({
     pen,
     selection,
     zoomSpeed: settings.zoomSpeed,
+    describe: ({ id }) =>
+      (model?.tokens.find(({ token }) => token.id === id)?.conditions ?? [])
+        .map((condition) => t(`sheet.condition.${condition}`))
+        .join(', '),
     onSelect: setSelected,
     onOutline: applyOutline,
     onMeasure: setFeet,
@@ -283,6 +287,10 @@ function Table({
   useEffect(() => {
     view?.setEconomy(settings.economy);
   }, [view, settings.economy]);
+
+  useEffect(() => {
+    view?.setTokenOptions({ names: settings.tokenNames, conditions: settings.tokenConditions });
+  }, [view, settings.tokenNames, settings.tokenConditions]);
 
   const actingId = battle?.turnId;
   const acting = actingId ? state.tokens[actingId] : undefined;

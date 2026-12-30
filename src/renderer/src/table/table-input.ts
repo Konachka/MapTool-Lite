@@ -32,6 +32,8 @@ export interface InputContext {
   readonly selection: ReadonlySet<string>;
   /** Multiplies what one notch of the wheel does. */
   readonly zoomSpeed: number;
+  /** What the icons below a token mean, for a tooltip. */
+  readonly describe: (token: Token) => string;
   readonly onSelect: (ids: ReadonlySet<string>) => void;
   readonly onOutline: (from: Point, to: Point) => void;
   /** Distance in feet to show next to the pointer, or undefined to hide it. */
@@ -92,6 +94,7 @@ export class TableInput {
     const { signal } = this.#abort;
     host.addEventListener('pointerdown', this.#press, { signal });
     host.addEventListener('pointermove', this.#move, { signal });
+    host.addEventListener('pointerleave', this.#leave, { signal });
     host.addEventListener('pointerup', this.#release, { signal });
     host.addEventListener('pointercancel', this.cancel, { signal });
     host.addEventListener('dblclick', this.#open, { signal });
@@ -163,6 +166,12 @@ export class TableInput {
     }
     const token = context.tool === 'select' ? this.view.tokenAt(world) : undefined;
     this.host.dataset['hover'] = token ? this.#hoverKind(context, token) : '';
+    this.host.title = token ? context.describe(token) : '';
+    this.view.setHovered(token?.id);
+  };
+
+  readonly #leave = (): void => {
+    if (!this.#gesture) this.view.setHovered(undefined);
   };
 
   readonly #release = (event: PointerEvent): void => {
