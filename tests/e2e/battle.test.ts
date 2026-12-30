@@ -110,6 +110,22 @@ test('monsters from the library fight a player in turns', async () => {
     await player.locator('.battle-bar').getByRole('button', { name: 'Бросить инициативу' }).click();
     await expect(player.locator('.battle-initiative', { hasText: '?' })).toHaveCount(0);
 
+    const options = master.locator('.fighter-options');
+    const goblin = master.locator('.battle-list > li', { hasText: 'Гоблин 1' });
+    const guard = master.locator('.battle-list > li', { hasText: 'Страж склепа' });
+    const goblinToggle = goblin.getByRole('button').first();
+    const guardToggle = guard.getByRole('button').first();
+    await goblinToggle.click();
+    await expect(goblin.locator('.fighter-options')).toBeVisible();
+    await guardToggle.click();
+    await expect(options).toHaveCount(1);
+    await expect(guard.locator('.fighter-options')).toBeVisible();
+    await expect(goblinToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(guardToggle).toHaveAttribute('aria-expanded', 'true');
+    await guardToggle.click();
+    await expect(options).toHaveCount(0);
+    await expect(guardToggle).toHaveAttribute('aria-expanded', 'false');
+
     // A value above any roll puts the hero first, whatever the dice said.
     const hero = master.locator('.battle-list > li', { hasText: 'Артьйом' });
     await hero.getByRole('button').first().click();
