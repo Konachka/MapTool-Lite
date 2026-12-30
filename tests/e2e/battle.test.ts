@@ -19,6 +19,10 @@ test('monsters from the library fight a player in turns', async () => {
     await sharp({ create: { width: 2000, height: 1400, channels: 3, background: '#a08a6a' } })
       .jpeg()
       .toFile(map);
+    const picture = join(directory, 'goblin.png');
+    await sharp({ create: { width: 400, height: 400, channels: 3, background: '#3f7a3a' } })
+      .png()
+      .toFile(picture);
     const masterApp = await launch(join(directory, 'master'));
     const master = await masterApp.firstWindow();
     const problems: string[] = [];
@@ -54,11 +58,30 @@ test('monsters from the library fight a player in turns', async () => {
     await openTab(master, 'Токены');
     await master.getByRole('button', { name: 'Библиотека существ' }).click();
     const library = master.getByRole('dialog', { name: 'Библиотека существ' });
-    await library.getByLabel('Поиск по имени').fill('goblin');
-    await library
-      .getByRole('button', { name: /Гоблин/ })
-      .first()
+    await expect(library.getByText('Здесь пока никого нет')).toBeVisible();
+    await master.screenshot({ path: 'test-results/b-empty.png' });
+    await library.getByRole('button', { name: 'Создать существо' }).click();
+    await library.getByLabel('Имя', { exact: true }).fill('Гоблин');
+    await library.getByLabel('Вид', { exact: true }).last().fill('гуманоид');
+    await library.getByLabel('Опасность').fill('1/4');
+    await library.getByLabel('Скорость').fill('30 фт.');
+    await library.getByLabel('Лов', { exact: true }).fill('14');
+    await library.getByRole('button', { name: 'Добавить атаку' }).click();
+    await library.getByLabel('Название атаки').fill('Скимитар');
+    await library.getByLabel('Бонус').fill('4');
+    await library.getByLabel('Урон, например').fill('1к6+2 рубящий');
+    await pick(master, 'Картинка токена', picture);
+    await master
+      .getByRole('dialog', { name: 'Картинка токена' })
+      .getByRole('button', { name: 'Готово' })
       .click();
+    await expect(library.locator('.creature-editor img')).toBeVisible();
+    await master.keyboard.press('Escape');
+    await library.getByRole('button', { name: 'Продолжить заполнение' }).click();
+    await expect(library.getByLabel('Имя', { exact: true })).toHaveValue('Гоблин');
+    await master.screenshot({ path: 'test-results/b-editor.png' });
+    await library.getByRole('button', { name: 'Сохранить' }).click();
+    await expect(library.getByRole('heading', { name: 'Гоблин' })).toBeVisible();
     await master.screenshot({ path: 'test-results/b-library.png' });
     await library.getByLabel('Сколько').fill('3');
     await library.getByLabel('Сразу в бой').check();
@@ -66,12 +89,11 @@ test('monsters from the library fight a player in turns', async () => {
     await expect(library).toBeHidden();
     await openTab(master, 'Токены');
     await master.getByRole('button', { name: 'Библиотека существ' }).click();
-    await library.getByRole('button', { name: 'Новое существо' }).click();
+    await library.getByRole('button', { name: 'Создать существо' }).click();
     await library.getByLabel('Имя', { exact: true }).fill('Страж склепа');
     await library.getByRole('button', { name: 'Добавить атаку' }).click();
     await library.getByLabel('Название атаки').fill('Алебарда');
     await library.getByLabel('Урон, например').fill('1к10+3 рубящий');
-    await master.screenshot({ path: 'test-results/b-editor.png' });
     await library.getByRole('button', { name: 'Сохранить' }).click();
     await library.getByLabel('Скрыть от игроков').check();
     await library.getByLabel('Сразу в бой').check();

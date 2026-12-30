@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import type { Creature, GameState } from '@shared/game/state';
 import type { Language } from '@shared/locale';
 import type { Translate } from '../App';
@@ -8,13 +8,9 @@ import { TokenPicture } from '../table/TokenPicture';
 import { ConfirmButton, Modal } from '../ui';
 import { CreatureCard } from './CreatureCard';
 import { CreatureEditor } from './CreatureEditor';
-import {
-  challengeValue,
-  loadRuleCreatures,
-  newCreature,
-  toCreature,
-  type RuleCreature,
-} from './srd';
+import { challengeValue, newCreature } from './new-creature';
+
+export type CreatureLook = Pick<Creature, 'imageId' | 'shape' | 'frameColor'>;
 
 export interface Placement {
   readonly count: number;
@@ -29,40 +25,14 @@ interface CreatureLibraryProps {
   readonly state: GameState;
   readonly canPlace: boolean;
   readonly onPlace: (creature: Creature, placement: Placement) => void;
-  readonly onPicture: (creature: Creature) => void;
+  /** Lets the Master choose and frame a picture, then hands over the new look. */
+  readonly onPicture: (current: CreatureLook, apply: (look: CreatureLook) => void) => void;
   readonly onClose: () => void;
 }
 
-type Source = 'all' | 'own' | 'rules';
-const SOURCES: readonly Source[] = ['all', 'own', 'rules'];
 const MOST_AT_ONCE = 20;
 
-type Rules =
-  | { readonly status: 'loading' | 'failed' }
-  | { readonly status: 'ready'; readonly creatures: readonly RuleCreature[] };
-
-const useRules = (): Rules => {
-  const [rules, setRules] = useState<Rules>({ status: 'loading' });
-  useEffect(() => {
-    let isOpen = true;
-    const load = async (): Promise<void> => {
-      try {
-        const creatures = await loadRuleCreatures();
-        if (isOpen) setRules({ status: 'ready', creatures });
-      } catch (error) {
-        console.error('The creatures of the rules could not be read', error);
-        if (isOpen) setRules({ status: 'failed' });
-      }
-    };
-    void load();
-    return () => {
-      isOpen = false;
-    };
-  }, []);
-  return rules;
-};
-
-/** The Master's monsters: those of the open rules and those of the campaign. */
+/** The Master's own monsters, kept in the campaign. */
 export function CreatureLibrary({
   t,
   language,
@@ -73,43 +43,43 @@ export function CreatureLibrary({
   onPicture,
   onClose,
 }: CreatureLibraryProps): ReactElement {
-  const rules = useRules();
   const [search, setSearch] = useState('');
-  const [source, setSource] = useState<Source>('all');
   const [kind, setKind] = useState('');
   const [chosenId, setChosenId] = useState<string>();
-  const [edited, setEdited] = useState<Creature>();
+  const [edited, setEdited] = useState<{ readonly saved: Creature; readonly draft: Creature }>();
+  /** What was asked for while the form had unsaved changes. */
+  const [postponed, setPostponed] = useState<() => void>();
   const [placement, setPlacement] = useState<Placement>({ count: 1, hidden: false, fight: false });
 
-  // One taken from the rules may have been changed since, and then replaces the original.
-  const own = Object.values(state.creatures);
-  const ruleList =
-    rules.status === 'ready' ? rules.creatures.map((rule) => toCreature(rule, language)) : [];
-  const bySource: Readonly<Record<Source, readonly Creature[]>> = {
-    all: [...own, ...ruleList.filter(({ id }) => !state.creatures[id])],
-    own,
-    rules: ruleList.map((creature) => state.creatures[creature.id] ?? creature),
-  };
-  const englishNames = new Map(
-    rules.status === 'ready' ? rules.creatures.map(({ id, name }) => [id, name.en]) : [],
-  );
+  const creatures = Object.values(state.creatures);
   const wanted = search.trim().toLowerCase();
-  const kinds = [...new Set(bySource.all.map((creature) => creature.kind).filter(Boolean))].sort(
+  const kinds = [...new Set(creatures.map((creature) => creature.kind).filter(Boolean))].sort(
     (a, b) => a.localeCompare(b, language),
   );
-  const found = bySource[source]
+  const found = creatures
     .filter((creature) => !kind || creature.kind === kind)
-    .filter(({ id, name }) =>
-      [name, englishNames.get(id) ?? ''].some((text) => text.toLowerCase().includes(wanted)),
-    )
+    .filter(({ name }) => name.toLowerCase().includes(wanted))
     .toSorted(
       (a, b) =>
         challengeValue(a.challenge) - challengeValue(b.challenge) ||
         a.name.localeCompare(b.name, language),
     );
-  const chosen = bySource.all.find(({ id }) => id === chosenId);
-  const isOwn = Boolean(chosen && state.creatures[chosen.id]);
+  const chosen = creatures.find(({ id }) => id === chosenId);
 
+  /** Does it at once, or after a question if it would throw away what was typed. */
+  const leaveForm = (action: () => void): void => {
+    const leave = (): void => {
+      setPostponed(undefined);
+      setEdited(undefined);
+      action();
+    };
+    // A function given to the setter would be called instead of stored.
+    if (edited && edited.draft !== edited.saved) setPostponed(() => leave);
+    else leave();
+  };
+  const edit = (creature: Creature): void => {
+    setEdited({ saved: creature, draft: creature });
+  };
   const save = (creature: Creature): void => {
     client.run({ type: 'creature.save', creature });
     setEdited(undefined);
@@ -121,13 +91,45 @@ export function CreatureLibrary({
       title={t('creatures.title')}
       closeLabel={t('common.close')}
       className="creature-library"
-      onClose={onClose}
+      onClose={() => {
+        leaveForm(onClose);
+      }}
     >
+      {postponed && (
+        <div className="confirm" role="alertdialog" aria-label={t('creature.unsaved')}>
+          <p>{t('creature.unsaved')}</p>
+          <div className="row">
+            <button type="button" className="danger" onClick={postponed}>
+              {t('creature.discard')}
+            </button>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => {
+                setPostponed(undefined);
+              }}
+            >
+              {t('creature.keepEditing')}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="creature-columns">
         <div className="creature-list">
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              leaveForm(() => {
+                setChosenId(undefined);
+                edit(newCreature(''));
+              });
+            }}
+          >
+            {t('creatures.new')}
+          </button>
           <input
             type="search"
-            autoFocus
             aria-label={t('creatures.search')}
             placeholder={t('creatures.search')}
             value={search}
@@ -135,20 +137,6 @@ export function CreatureLibrary({
               setSearch(event.target.value);
             }}
           />
-          <div className="switch">
-            {SOURCES.map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={source === option}
-                onClick={() => {
-                  setSource(option);
-                }}
-              >
-                {t(`creatures.source.${option}`)}
-              </button>
-            ))}
-          </div>
           <select
             aria-label={t('creatures.kind')}
             value={kind}
@@ -161,9 +149,7 @@ export function CreatureLibrary({
               <option key={option}>{option}</option>
             ))}
           </select>
-          {rules.status === 'loading' && <p role="status">{t('common.loading')}</p>}
-          {rules.status === 'failed' && <p role="alert">{t('creatures.loadFailed')}</p>}
-          {rules.status !== 'loading' && !found.length && (
+          {Boolean(creatures.length) && !found.length && (
             <p className="hint">{t('creatures.nothing')}</p>
           )}
           <ul className="item-list">
@@ -174,8 +160,9 @@ export function CreatureLibrary({
                   className="item"
                   aria-pressed={creature.id === chosenId}
                   onClick={() => {
-                    setChosenId(creature.id);
-                    setEdited(undefined);
+                    leaveForm(() => {
+                      setChosenId(creature.id);
+                    });
                   }}
                 >
                   <TokenPicture token={creature} />
@@ -193,32 +180,30 @@ export function CreatureLibrary({
               </li>
             ))}
           </ul>
-          <button
-            type="button"
-            onClick={() => {
-              setEdited(newCreature(''));
-            }}
-          >
-            {t('creatures.new')}
-          </button>
         </div>
 
         <div className="creature-details">
           {edited && (
             <CreatureEditor
-              key={edited.id}
+              key={edited.saved.id}
               t={t}
-              creature={edited}
+              draft={edited.draft}
+              onChange={(patch) => {
+                setEdited(
+                  (current) => current && { ...current, draft: { ...current.draft, ...patch } },
+                );
+              }}
+              onPicture={onPicture}
               onSave={save}
               onCancel={() => {
-                setEdited(undefined);
+                leaveForm(() => undefined);
               }}
             />
           )}
           {!edited && !chosen && (
             <>
-              <p>{t('creatures.choose')}</p>
-              <p className="hint">{t('creatures.license')}</p>
+              <p>{t(creatures.length ? 'creatures.choose' : 'creatures.empty')}</p>
+              {!creatures.length && <p className="hint">{t('creatures.emptyHint')}</p>}
             </>
           )}
           {!edited && chosen && (
@@ -265,7 +250,9 @@ export function CreatureLibrary({
                 <button
                   type="button"
                   onClick={() => {
-                    onPicture(chosen);
+                    onPicture(chosen, (look) => {
+                      save({ ...chosen, ...look });
+                    });
                   }}
                 >
                   {t('creatures.picture')}
@@ -273,7 +260,7 @@ export function CreatureLibrary({
                 <button
                   type="button"
                   onClick={() => {
-                    setEdited(chosen);
+                    edit(chosen);
                   }}
                 >
                   {t('creatures.edit')}
@@ -282,22 +269,20 @@ export function CreatureLibrary({
                   type="button"
                   onClick={() => {
                     const name = t('creatures.copyName', { name: chosen.name });
-                    setEdited({ ...chosen, id: crypto.randomUUID(), name });
+                    edit({ ...chosen, id: crypto.randomUUID(), name });
                   }}
                 >
                   {t('creatures.copy')}
                 </button>
-                {isOwn && (
-                  <ConfirmButton
-                    t={t}
-                    className="danger-text"
-                    label={t('creatures.delete')}
-                    question={t('creatures.deleteQuestion', { name: chosen.name })}
-                    onConfirm={() => {
-                      client.run({ type: 'creature.delete', id: chosen.id });
-                    }}
-                  />
-                )}
+                <ConfirmButton
+                  t={t}
+                  className="danger-text"
+                  label={t('creatures.delete')}
+                  question={t('creatures.deleteQuestion', { name: chosen.name })}
+                  onConfirm={() => {
+                    client.run({ type: 'creature.delete', id: chosen.id });
+                  }}
+                />
               </div>
             </>
           )}

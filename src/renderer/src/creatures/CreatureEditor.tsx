@@ -1,38 +1,40 @@
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { CREATURE_LIMITS, type Creature } from '@shared/game/state';
 import { ABILITIES } from '@shared/rules/abilities';
 import { CREATURE_SIZES } from '@shared/rules/conditions';
 import type { Translate } from '../App';
 import { NumberField } from '../table/NumberField';
+import { TokenPicture } from '../table/TokenPicture';
 import { TrashIcon } from '../ui';
+import type { CreatureLook } from './CreatureLibrary';
 
 interface CreatureEditorProps {
   readonly t: Translate;
-  readonly creature: Creature;
+  readonly draft: Creature;
+  readonly onChange: (patch: Partial<Creature>) => void;
+  readonly onPicture: (current: CreatureLook, apply: (look: CreatureLook) => void) => void;
   readonly onSave: (creature: Creature) => void;
   readonly onCancel: () => void;
 }
 
 const TEXT_FIELDS = [
-  ['name', 'creature.name'],
-  ['kind', 'creature.kindField'],
-  ['challenge', 'creature.challenge'],
-  ['hitDice', 'creature.hitDice'],
-  ['speed', 'creature.speed'],
+  ['name', 'creature.name', undefined],
+  ['kind', 'creature.kindField', 'creature.kindExample'],
+  ['challenge', 'creature.challenge', 'creature.challengeExample'],
+  ['hitDice', 'creature.hitDice', 'creature.hitDiceExample'],
+  ['speed', 'creature.speed', 'creature.speedExample'],
 ] as const;
 const MAX_LENGTH = { name: 200, kind: 200, challenge: 20, hitDice: 200, speed: 200 } as const;
 
 /** Changes a draft: the campaign hears of it once, when it is saved. */
 export function CreatureEditor({
   t,
-  creature,
+  draft,
+  onChange: change,
+  onPicture,
   onSave,
   onCancel,
 }: CreatureEditorProps): ReactElement {
-  const [draft, setDraft] = useState(creature);
-  const change = (patch: Partial<Creature>): void => {
-    setDraft((current) => ({ ...current, ...patch }));
-  };
   const changeAttack = (index: number, patch: Partial<Creature['attacks'][number]>): void => {
     change({
       attacks: draft.attacks.map((attack, at) => (at === index ? { ...attack, ...patch } : attack)),
@@ -47,11 +49,24 @@ export function CreatureEditor({
         onSave({ ...draft, name: draft.name.trim() || t('creatures.newName') });
       }}
     >
-      {TEXT_FIELDS.map(([field, label]) => (
+      <div className="row">
+        <TokenPicture token={draft} />
+        <button
+          type="button"
+          onClick={() => {
+            onPicture(draft, change);
+          }}
+        >
+          {t('creatures.picture')}
+        </button>
+      </div>
+      {TEXT_FIELDS.map(([field, label, example], index) => (
         <label key={field} className="field">
           <span>{t(label)}</span>
           <input
             type="text"
+            autoFocus={!index}
+            placeholder={example && t(example)}
             value={draft[field]}
             maxLength={MAX_LENGTH[field]}
             onChange={(event) => {

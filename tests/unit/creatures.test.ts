@@ -1,38 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { CreatureSchema } from '@shared/game/state';
-import { LANGUAGES } from '@shared/locale';
 import { readDamageParts } from '../../src/renderer/src/creatures/damage';
-import {
-  challengeValue,
-  newCreature,
-  parseRuleCreatures,
-  toCreature,
-} from '../../src/renderer/src/creatures/srd';
+import { challengeValue, newCreature } from '../../src/renderer/src/creatures/new-creature';
 import { creatureTokens } from '../../src/renderer/src/table/new-token';
 import { tavern } from './game-fixtures';
 
-const FILE = join(import.meta.dirname, '../../src/renderer/src/creatures/srd-creatures.json');
-const RULES = parseRuleCreatures(readFileSync(FILE, 'utf8'));
-
-describe('creatures of the rules', () => {
-  test.each(LANGUAGES)('all fit into a campaign in %s', (language) => {
-    const creatures = RULES.map((rule) => toCreature(rule, language));
-    const broken = creatures.filter((creature) => !CreatureSchema.safeParse(creature).success);
-    expect(broken).toEqual([]);
-    expect(new Set(creatures.map(({ name }) => name)).size).toBe(RULES.length);
-  });
-
-  test('every attack with dice can be rolled', () => {
-    const texts = RULES.flatMap(({ attacks }) =>
-      attacks.flatMap(({ damage }) => [damage.ru, damage.en]),
-    );
-    const unread = texts
-      .flatMap(readDamageParts)
-      .filter(({ formula, type }) => !formula && /\d[кd]\d/.test(type)); // Test-only: "2к6 яд" yes, "1 яд" no. https://regex101.com/?flavor=javascript&regex=%5Cd%5B%D0%BAd%5D%5Cd&testString=2%D0%BA6%0A1
-    expect(unread).toEqual([]);
-  });
+test('a new creature fits into a campaign', () => {
+  expect(CreatureSchema.safeParse(newCreature('Волк')).success).toBe(true);
 });
 
 test.each([

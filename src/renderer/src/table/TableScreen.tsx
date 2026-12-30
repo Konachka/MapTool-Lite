@@ -19,9 +19,9 @@ import type { Point } from '@shared/geometry';
 import { gridFromOutline } from '@shared/grid';
 import type { Settings } from '@shared/settings';
 import type { Translate } from '../App';
-import { CreatureLibrary, type Placement } from '../creatures/CreatureLibrary';
+import { CreatureLibrary, type CreatureLook, type Placement } from '../creatures/CreatureLibrary';
 import { CreatureWindow } from '../creatures/CreatureWindow';
-import { newCreature } from '../creatures/srd';
+import { newCreature } from '../creatures/new-creature';
 import type { GameClient } from '../game/game-client';
 import { TokenImageDialog } from '../token-image/TokenImageDialog';
 import { pickFile } from '../ui';
@@ -85,13 +85,17 @@ type Dialog = 'players' | 'saves' | 'creatures';
 type ImageTarget =
   | { readonly kind: 'new' }
   | { readonly kind: 'token'; readonly token: Token }
-  | { readonly kind: 'creature'; readonly creature: Creature };
+  | {
+      readonly kind: 'creature';
+      readonly look: CreatureLook;
+      readonly apply: (look: CreatureLook) => void;
+    };
 
 /** The look the picture dialog starts with. */
 const lookOf = (target: ImageTarget): Pick<Token, 'shape' | 'frameColor'> => {
   if (target.kind === 'token') return target.token;
   return target.kind === 'creature'
-    ? target.creature
+    ? target.look
     : { shape: 'circle', frameColor: DEFAULT_FRAME_COLOR };
 };
 
@@ -235,8 +239,7 @@ function Table({
         const patch = { imageId, shape, frameColor };
         client.run({ type: 'token.update', ids: [target.token.id], patch });
       } else if (target.kind === 'creature') {
-        const creature = { ...target.creature, imageId, shape, frameColor };
-        client.run({ type: 'creature.save', creature });
+        target.apply({ imageId, shape, frameColor });
       } else if (scene) {
         addTokens([newToken(scene, center(), { name: nameOf(file), imageId, shape, frameColor })]);
       }
@@ -615,8 +618,8 @@ function Table({
           state={state}
           canPlace={Boolean(scene)}
           onPlace={placeCreature}
-          onPicture={(creature) => {
-            choosePicture({ kind: 'creature', creature });
+          onPicture={(look, apply) => {
+            choosePicture({ kind: 'creature', look, apply });
           }}
           onClose={() => {
             setDialog(undefined);

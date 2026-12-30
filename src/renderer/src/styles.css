@@ -1156,12 +1156,18 @@ button.danger-text {
 }
 
 .creature-library[open] {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
+}
+
+.creature-library > .confirm {
+  flex: none;
+  margin-bottom: 0.75rem;
 }
 
 .creature-columns {
   display: grid;
+  flex: 1;
   grid-template-columns: 19rem minmax(0, 1fr);
   gap: 1.25rem;
   min-height: 0;

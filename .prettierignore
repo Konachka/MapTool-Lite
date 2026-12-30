@@ -6,4 +6,3 @@ test-results
 playwright-report
 src/renderer/src/assets
 tests/fixtures
-src/renderer/src/creatures/srd-creatures.json
