@@ -1,3 +1,4 @@
+import type { Condition } from '../rules/conditions';
 import { BATTLE_KEY, CAMPAIGN_KEY, type Battle, type Entity, type GameState } from './state';
 
 const keep = <TEntity extends { readonly id: string }>(
@@ -29,10 +30,23 @@ export function repairState(state: GameState, fallback: Entity<'campaign'>): Gam
   const scenes = keep(state.scenes, () => true);
   const players = keep(state.players, () => true);
   const isPlayer = (id: string | null): boolean => id !== null && Boolean(players[id]);
+  const linkedConditions = (id: string): readonly Condition[] => [
+    ...new Set([
+      ...(state.characters[id]?.sheet.conditions ?? []),
+      ...Object.values(state.tokens).flatMap((token) =>
+        token.characterId === id ? token.conditions : [],
+      ),
+    ]),
+  ];
+  // Up to version 0.10 a sheet and its token had conditions of their own; both sets are kept.
   const characters = Object.fromEntries(
     Object.entries(keep(state.characters, () => true)).map(([key, character]) => [
       key,
-      { ...character, ownerId: isPlayer(character.ownerId) ? character.ownerId : null },
+      {
+        ...character,
+        ownerId: isPlayer(character.ownerId) ? character.ownerId : null,
+        sheet: { ...character.sheet, conditions: [...linkedConditions(key)] },
+      },
     ]),
   );
   const creatures = keep(state.creatures, () => true);
@@ -42,6 +56,10 @@ export function repairState(state: GameState, fallback: Entity<'campaign'>): Gam
         key,
         {
           ...token,
+          conditions:
+            token.characterId !== null && characters[token.characterId]
+              ? [...linkedConditions(token.characterId)]
+              : token.conditions,
           ownerId: isPlayer(token.ownerId) ? token.ownerId : null,
           characterId:
             token.characterId !== null && characters[token.characterId] ? token.characterId : null,
@@ -64,6 +82,7 @@ export function repairState(state: GameState, fallback: Entity<'campaign'>): Gam
     scenes,
     tokens,
     fog: keep(state.fog, ({ sceneId }) => Boolean(scenes[sceneId])),
+    drawings: keep(state.drawings, ({ sceneId }) => Boolean(scenes[sceneId])),
     characters,
     creatures,
     battle: repairBattle(state.battle[BATTLE_KEY], tokens),

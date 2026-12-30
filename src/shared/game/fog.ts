@@ -17,7 +17,7 @@ const distanceToSegment = (point: Point, from: Point, to: Point): number => {
   return Math.hypot(point.x - (from.x + along * dx), point.y - (from.y + along * dy));
 };
 
-const distanceToPath = (point: Point, points: readonly Point[]): number =>
+export const distanceToPath = (point: Point, points: readonly Point[]): number =>
   Math.min(
     ...points.map((to, index) =>
       distanceToSegment(point, points[Math.max(0, index - 1)] ?? to, to),

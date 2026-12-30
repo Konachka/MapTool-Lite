@@ -9,9 +9,10 @@ import {
   zoomAt,
   type Camera,
 } from '@shared/camera';
-import type { FogStroke, Scene, Token } from '@shared/game/state';
+import type { Drawing, FogStroke, Scene, Token } from '@shared/game/state';
 import type { Point, Size } from '@shared/geometry';
 import type { Grid } from '@shared/grid';
+import { DrawingLayer } from './drawing-layer';
 import { FogLayer } from './fog-layer';
 import { drawSketch, PointerMarks, type Sketch } from './sketch';
 import { TileLayer, type TileStats } from './tile-layer';
@@ -21,6 +22,7 @@ export interface SceneModel {
   readonly scene: Scene;
   readonly tokens: readonly TokenModel[];
   readonly fog: readonly FogStroke[];
+  readonly drawings: readonly Drawing[];
   readonly isMaster: boolean;
 }
 
@@ -34,6 +36,7 @@ interface Stage {
   readonly tiles: TileLayer;
   readonly tokens: TokenLayer;
   readonly fog: FogLayer;
+  readonly drawings: DrawingLayer;
 }
 
 const BACKGROUND = '#18211f';
@@ -119,13 +122,14 @@ export class MapView {
       this.#invalidate();
       return;
     }
-    const { scene, tokens, fog, isMaster } = model;
+    const { scene, tokens, fog, drawings, isMaster } = model;
     const previous = this.#stage;
     const isNew = previous?.scene.id !== scene.id || previous.scene.mapId !== scene.mapId;
     const stage = isNew ? this.#buildStage(scene, isMaster) : { ...previous, scene };
     const isFogMoved = previous?.scene.fogEnabled !== scene.fogEnabled;
     this.#stage = stage;
     stage.tokens.update(tokens, scene.grid);
+    stage.drawings.update(drawings);
     if (stage.fog.update(scene.fogEnabled, fog) || isFogMoved) stage.tiles.retry();
     if (isNew) this.fit();
     this.#invalidate();
@@ -193,13 +197,15 @@ export class MapView {
     const tokens = new TokenLayer(redraw);
     const fog = new FogLayer(scene, isMaster);
     this.#world.addChild(tiles.container);
-    this.#overWorld.addChild(fog.container, tokens.container);
-    return { scene, tiles, tokens, fog };
+    const drawings = new DrawingLayer();
+    this.#overWorld.addChild(drawings.container, fog.container, tokens.container);
+    return { scene, tiles, tokens, fog, drawings };
   }
 
   #clearStage(): void {
     this.#stage?.tiles.destroy();
     this.#stage?.fog.destroy();
+    this.#stage?.drawings.destroy();
     this.#stage?.tokens.destroy();
     this.#stage = undefined;
   }

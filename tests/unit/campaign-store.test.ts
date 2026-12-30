@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { applyChanges, type Change } from '@shared/game/changes';
 import type { GameState } from '@shared/game/state';
 import {
+  CAMPAIGN_FORMAT,
   CampaignStore,
   CampaignStoreError,
   readCampaignSummary,
@@ -129,7 +130,7 @@ describe('campaign on disk', () => {
   });
 
   test('opens a campaign from before creatures and battles, and marks it as new', () => {
-    const added = ['creatures', 'battle', 'creatureId'];
+    const added = ['creatures', 'battle', 'creatureId', 'drawings', 'curtain'];
     const old = JSON.stringify(tavern(), (key, value: unknown) =>
       added.includes(key) ? undefined : value,
     );
@@ -146,7 +147,7 @@ describe('campaign on disk', () => {
     opened.store.close();
     const check = new DatabaseSync(path);
     expect(check.prepare("SELECT value FROM meta WHERE key = 'format'").get()).toEqual({
-      value: '2',
+      value: String(CAMPAIGN_FORMAT),
     });
     check.close();
   });

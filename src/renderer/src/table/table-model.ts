@@ -1,4 +1,5 @@
 import type { User } from '@shared/game/apply-command';
+import { sceneDrawings } from '@shared/game/drawings';
 import { sceneFog } from '@shared/game/fog';
 import {
   activeBattle,
@@ -25,6 +26,7 @@ export function sceneModel(state: GameState, user: User, t: Translate): SceneMod
   return {
     scene,
     fog: sceneFog(state, scene.id),
+    drawings: sceneDrawings(state, scene.id),
     isMaster: user.role === 'master',
     tokens: sceneTokens(state, scene).map((token) => ({
       token,

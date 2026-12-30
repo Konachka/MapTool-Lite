@@ -25,6 +25,8 @@ export const CampaignSchema = z.object({
   id: IdSchema,
   name: Name,
   activeSceneId: IdSchema.nullable(),
+  /** While true, players see nothing at all, whichever map is open. */
+  curtain: z.boolean().default(false),
 });
 
 export const SceneSchema = z.object({
@@ -92,6 +94,19 @@ export const FogSchema = z.object({
   sceneId: IdSchema,
   order: z.number(),
   shape: FogShapeSchema,
+});
+
+export const DRAWING_LIMITS = { points: 2000, perScene: 1000 } as const;
+
+/** One line of the pen. */
+export const DrawingSchema = z.object({
+  id: IdSchema,
+  sceneId: IdSchema,
+  authorId: IdSchema,
+  color: HexColor,
+  width: z.number().positive().max(MAX_MAP_SIDE),
+  points: z.array(PointSchema).min(1).max(DRAWING_LIMITS.points),
+  order: z.number(),
 });
 
 export const CharacterSchema = z.object({
@@ -193,6 +208,7 @@ export const TABLE_SCHEMAS = {
   scenes: SceneSchema,
   tokens: TokenSchema,
   fog: FogSchema,
+  drawings: DrawingSchema,
   characters: CharacterSchema,
   creatures: CreatureSchema,
   battle: BattleSchema,
@@ -212,6 +228,7 @@ export type Scene = Entity<'scenes'>;
 export type Token = Entity<'tokens'>;
 export type FogShape = z.infer<typeof FogShapeSchema>;
 export type FogStroke = Entity<'fog'>;
+export type Drawing = Entity<'drawings'>;
 export type Character = Entity<'characters'>;
 export type Creature = Entity<'creatures'>;
 export type Battle = Entity<'battle'>;
@@ -230,7 +247,8 @@ export const GameStateSchema = z.object({
   tokens: z.record(IdSchema, TokenSchema),
   fog: z.record(IdSchema, FogSchema),
   characters: z.record(IdSchema, CharacterSchema),
-  // Campaigns saved before 0.10 have neither.
+  // Campaigns saved by older versions have none of these.
+  drawings: z.record(IdSchema, DrawingSchema).default({}),
   creatures: z.record(IdSchema, CreatureSchema).default({}),
   battle: z.record(IdSchema, BattleSchema).default({}),
   players: z.record(IdSchema, PlayerSchema),
@@ -242,10 +260,11 @@ export const CAMPAIGN_KEY = 'campaign';
 export const BATTLE_KEY = 'battle';
 
 export const createGameState = (id: string, name: string): GameState => ({
-  campaign: { [CAMPAIGN_KEY]: { id, name, activeSceneId: null } },
+  campaign: { [CAMPAIGN_KEY]: { id, name, activeSceneId: null, curtain: false } },
   scenes: {},
   tokens: {},
   fog: {},
+  drawings: {},
   characters: {},
   creatures: {},
   battle: {},

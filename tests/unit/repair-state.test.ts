@@ -3,7 +3,7 @@ import { repairState } from '@shared/game/repair-state';
 import type { GameState } from '@shared/game/state';
 import { tavern } from './game-fixtures';
 
-const fallback = { id: 'new-id', name: 'Без названия', activeSceneId: null };
+const fallback = { id: 'new-id', name: 'Без названия', activeSceneId: null, curtain: false };
 
 test('a healthy campaign only takes the new id', () => {
   const state = tavern();

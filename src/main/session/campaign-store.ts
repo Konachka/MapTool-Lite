@@ -2,10 +2,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { CampaignProblem, RestorePoint } from '@shared/campaigns';
 import { applyChanges, ChangeSchema, type Change } from '@shared/game/changes';
+import { repairState } from '@shared/game/repair-state';
 import { CAMPAIGN_KEY, GameStateSchema, type GameState } from '@shared/game/state';
 
-/** 2 added the library of creatures and the battle; their defaults are all the migration needed. */
-export const CAMPAIGN_FORMAT = 2;
+/**
+ * 2 added the library of creatures and the battle, 3 the drawings and the curtain. The defaults of
+ * the new fields are all the migration they need.
+ */
+export const CAMPAIGN_FORMAT = 3;
 
 export class CampaignStoreError extends Error {
   override readonly name = 'CampaignStoreError';
@@ -92,6 +96,12 @@ export function readCampaignSummary(path: string): CampaignSummary {
   }
 }
 
+/** Older versions did not keep the conditions of a sheet and of its token the same. */
+const mend = (state: GameState): GameState => {
+  const campaign = state.campaign[CAMPAIGN_KEY];
+  return campaign ? repairState(state, campaign) : state;
+};
+
 /** One campaign on disk: a snapshot plus every change made since it was taken. */
 export class CampaignStore {
   readonly #database: DatabaseSync;
@@ -129,9 +139,11 @@ export class CampaignStore {
     try {
       checkFormat(store.#database);
       const latest = store.#attempt(() => store.#readLatest());
-      const state = latest ?? store.#attempt(() => store.#readNewestPoint());
-      if (!state) throw new CampaignStoreError('damaged');
-      if (!latest) store.#writeSnapshot(state);
+      const found = latest ?? store.#attempt(() => store.#readNewestPoint());
+      if (!found) throw new CampaignStoreError('damaged');
+      const isOld = Number(readMeta(store.#database, 'format')) < CAMPAIGN_FORMAT;
+      const state = isOld ? mend(found) : found;
+      if (!latest || isOld) store.#writeSnapshot(state);
       // From here on the file may hold what an older version would not understand.
       store.#writeMeta('format', String(CAMPAIGN_FORMAT));
       return { store, state, recovered: !latest };
@@ -184,7 +196,7 @@ export class CampaignStore {
 
   readRestorePoint(id: number): GameState {
     const row = this.#database.prepare('SELECT state FROM restore_points WHERE id = ?').get(id);
-    return GameStateSchema.parse(JSON.parse(StateRow.parse(row).state));
+    return mend(GameStateSchema.parse(JSON.parse(StateRow.parse(row).state)));
   }
 
   /** Folds the journal into the snapshot, which also refreshes the summary. */

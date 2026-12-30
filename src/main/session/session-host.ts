@@ -17,7 +17,7 @@ import {
   type Hello,
   type ServerMessage,
 } from '@shared/game/protocol';
-import { activeScene, type GameState, type Player } from '@shared/game/state';
+import { activeScene, CAMPAIGN_KEY, type GameState, type Player } from '@shared/game/state';
 import { visibleState } from '@shared/game/visibility';
 
 export interface Connection {
@@ -152,10 +152,14 @@ export class SessionHost {
   /** Whether the holder of the token may download this map at all, or this piece of it. */
   canReadMap(assetToken: string, mapId: string, area: Area | undefined): boolean {
     if (!this.#isAdmitted(assetToken)) return false;
-    const scene = activeScene(this.#state);
+    const scene = this.#isCurtainClosed ? undefined : activeScene(this.#state);
     if (scene?.mapId !== mapId) return false;
     if (!scene.fogEnabled || !area) return true;
     return isAreaRevealed(sceneFog(this.#state, scene.id), area);
+  }
+
+  get #isCurtainClosed(): boolean {
+    return this.#state.campaign[CAMPAIGN_KEY]?.curtain === true;
   }
 
   canUseImages(assetToken: string): boolean {
@@ -257,7 +261,8 @@ export class SessionHost {
       },
       pointer: ({ point }) => {
         const color = this.#state.players[session.user.id]?.color ?? MASTER_COLOR;
-        this.#others(session).forEach(({ client }) => {
+        this.#others(session).forEach(({ client, user }) => {
+          if (this.#isCurtainClosed && user.role !== 'master') return;
           client.send({ type: 'pointer', name: session.user.name, color, point });
         });
       },

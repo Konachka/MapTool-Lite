@@ -39,6 +39,11 @@ export const ChangeSchema = z.discriminatedUnion('table', [
     value: TABLE_SCHEMAS.fog.nullable(),
   }),
   z.object({
+    table: z.literal('drawings'),
+    id: IdSchema,
+    value: TABLE_SCHEMAS.drawings.nullable(),
+  }),
+  z.object({
     table: z.literal('characters'),
     id: IdSchema,
     value: TABLE_SCHEMAS.characters.nullable(),

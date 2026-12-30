@@ -6,6 +6,12 @@ export type Sketch =
   | { readonly kind: 'rectangle'; readonly from: Point; readonly to: Point }
   | { readonly kind: 'line'; readonly from: Point; readonly to: Point }
   | { readonly kind: 'brush'; readonly points: readonly Point[]; readonly radius: number }
+  | {
+      readonly kind: 'pen';
+      readonly points: readonly Point[];
+      readonly width: number;
+      readonly color: string;
+    }
   | { readonly kind: 'spot'; readonly at: Point; readonly radius: number };
 
 type Project = (point: Point) => Point;
@@ -61,6 +67,18 @@ const drawers: { readonly [TKind in Sketch['kind']]: Drawer<TKind> } = {
       cap: 'round',
       join: 'round',
     });
+  },
+  pen: (graphics, { points, width, color }, project, scale) => {
+    const [first, ...rest] = points.map(project);
+    if (!first) return;
+    // A press without a movement leaves a dot.
+    graphics.circle(first.x, first.y, (width * scale) / 2).fill(color);
+    if (!rest.length) return;
+    graphics.moveTo(first.x, first.y);
+    rest.forEach(({ x, y }) => {
+      graphics.lineTo(x, y);
+    });
+    graphics.stroke({ width: width * scale, color, cap: 'round', join: 'round' });
   },
   spot: (graphics, { at, radius }, project, scale) => {
     const { x, y } = project(at);

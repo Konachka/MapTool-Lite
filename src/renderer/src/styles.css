@@ -496,6 +496,7 @@ button.danger-text {
 
 .map-canvas[data-tool='ruler'],
 .map-canvas[data-tool='pointer'],
+.map-canvas[data-tool='draw'],
 .map-canvas[data-tool='fog'] {
   cursor: crosshair;
 }
@@ -1335,4 +1336,28 @@ button.danger-text {
 .creature-window-body {
   padding: 1rem;
   overflow-y: auto;
+}
+
+.curtain {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+
+.pen-colors {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.pen-colors button {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  outline: 1px solid #3a4a44;
+}
+
+.pen-colors button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
 }

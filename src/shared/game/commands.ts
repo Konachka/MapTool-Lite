@@ -7,6 +7,7 @@ import {
   BattleSchema,
   CharacterSchema,
   CreatureSchema,
+  DrawingSchema,
   FogShapeSchema,
   IdSchema,
   MOST_ROUNDS,
@@ -34,6 +35,7 @@ export type TokenPatch = Readonly<z.infer<typeof TokenPatchSchema>>;
 /** Everything anyone can ask the game to do. Ids of new entities are made by whoever asks. */
 export const CommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('campaign.rename'), name: Name.min(1) }),
+  z.object({ type: z.literal('campaign.curtain'), closed: z.boolean() }),
 
   z.object({
     type: z.literal('scene.create'),
@@ -74,6 +76,13 @@ export const CommandSchema = z.discriminatedUnion('type', [
     sceneId: IdSchema,
     to: z.enum(['covered', 'revealed']),
   }),
+
+  z.object({
+    type: z.literal('drawing.add'),
+    drawing: DrawingSchema.omit({ authorId: true, order: true }),
+  }),
+  z.object({ type: z.literal('drawing.erase'), ids: Ids }),
+  z.object({ type: z.literal('drawing.clear'), sceneId: IdSchema }),
 
   z.object({ type: z.literal('character.create'), character: CharacterSchema }),
   z.object({

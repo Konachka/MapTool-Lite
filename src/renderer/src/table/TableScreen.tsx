@@ -10,6 +10,7 @@ import type { User } from '@shared/game/apply-command';
 import {
   activeBattle,
   activeScene,
+  CAMPAIGN_KEY,
   type Character,
   type Creature,
   type GameState,
@@ -30,6 +31,7 @@ import { BattleBar } from './BattleBar';
 import { BattlePanel } from './BattlePanel';
 import { CharactersPanel } from './CharactersPanel';
 import { DiceTray, type RollRequest } from './DiceTray';
+import { DrawOptions, PEN_COLORS } from './DrawOptions';
 import { EdgePanel } from './EdgePanel';
 import { FogOptions } from './FogOptions';
 import { GridPanel } from './GridPanel';
@@ -48,7 +50,7 @@ import { PlayersDialog } from './PlayersDialog';
 import { SavesDialog } from './SavesDialog';
 import { ScenesPanel, useMapImport } from './ScenesPanel';
 import { SheetWindow } from './SheetWindow';
-import type { FogBrush, InputContext, Tool } from './table-input';
+import type { FogBrush, InputContext, Pen, Tool } from './table-input';
 import { sceneModel } from './table-model';
 import { TokenDialog } from './TokenDialog';
 import { TokenMenu } from './TokenMenu';
@@ -101,8 +103,8 @@ const lookOf = (target: ImageTarget): Pick<Token, 'shape' | 'frameColor'> => {
 
 const MASTER_TABS = ['scenes', 'tokens', 'characters', 'battle', 'journal'] as const;
 const PLAYER_TABS = ['characters', 'battle', 'tokens', 'journal'] as const;
-const MASTER_TOOLS = ['select', 'ruler', 'pointer', 'fog'] as const;
-const PLAYER_TOOLS = ['select', 'ruler', 'pointer'] as const;
+const MASTER_TOOLS = ['select', 'ruler', 'pointer', 'draw', 'fog'] as const;
+const PLAYER_TOOLS = ['select', 'ruler', 'pointer', 'draw'] as const;
 const IMAGE_TYPES = 'image/png,image/jpeg,image/webp';
 
 const nameOf = (file: File): string => file.name.slice(0, file.name.lastIndexOf('.')) || file.name;
@@ -134,6 +136,7 @@ function Table({
     kind: 'brush',
     cells: 3,
   });
+  const [pen, setPen] = useState<Pen>({ color: PEN_COLORS.red, erases: false });
   const [outlineCells, setOutlineCells] = useState(1);
   const [feet, setFeet] = useState<number>();
   const [picture, setPicture] = useState<{ readonly file: File; readonly target: ImageTarget }>();
@@ -154,6 +157,10 @@ function Table({
   const openCharacter = sheetId === undefined ? undefined : state.characters[sheetId];
   const openCreature = creatureId === undefined ? undefined : state.creatures[creatureId];
   const battle = activeBattle(state);
+  const isCurtainClosed = state.campaign[CAMPAIGN_KEY]?.curtain === true;
+  const setCurtain = (closed: boolean): void => {
+    client.run({ type: 'campaign.curtain', closed });
+  };
   const isOutlining = tool === 'cell' && Boolean(scene);
 
   const openToken = (token: Token): void => {
@@ -172,6 +179,7 @@ function Table({
     user,
     tool: isOutlining || tool !== 'cell' ? tool : 'select',
     fogBrush,
+    pen,
     selection,
     onSelect: setSelected,
     onOutline: applyOutline,
@@ -283,6 +291,7 @@ function Table({
     >
       <div className="stage">
         <MapCanvas client={client} model={model} input={input} onReady={setView} />
+        {isCurtainClosed && !isMaster && <div className="curtain" />}
         <div ref={diceHost} className="dice-stage" />
         {isOutlining && <p className="stage-hint">{t('grid.outline.onMap')}</p>}
         {scene && feet !== undefined && (
@@ -297,6 +306,16 @@ function Table({
             onBrushChange={setFogBrush}
           />
         )}
+        {tool === 'draw' && scene && (
+          <DrawOptions
+            t={t}
+            client={client}
+            scene={scene}
+            pen={pen}
+            isMaster={isMaster}
+            onPenChange={setPen}
+          />
+        )}
         {battle && (
           <BattleBar
             t={t}
@@ -307,7 +326,7 @@ function Table({
             onFind={find}
           />
         )}
-        {!scene && (
+        {!scene && (isMaster || !isCurtainClosed) && (
           <div className="stage-empty">
             <p>{t(isMaster ? 'table.empty.title' : 'table.waiting.title')}</p>
             <p className="hint">{t(isMaster ? 'table.empty.hint' : 'table.waiting.hint')}</p>
@@ -326,6 +345,20 @@ function Table({
           </div>
         )}
         {recovered && <div className="notice-card">{t('campaigns.recovered')}</div>}
+        {isMaster && isCurtainClosed && (
+          <div className="notice-card" role="status">
+            <span>{t('curtain.closed')}</span>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setCurtain(false);
+              }}
+            >
+              {t('curtain.open')}
+            </button>
+          </div>
+        )}
         {isMaster && <DoorNotices t={t} client={client} state={state} />}
         <FailureNotice t={t} client={client} />
         {imageFailed && (
@@ -392,6 +425,16 @@ function Table({
           <hr />
           {isMaster && (
             <>
+              <button
+                type="button"
+                aria-pressed={isCurtainClosed}
+                title={t('curtain.hint')}
+                onClick={() => {
+                  setCurtain(!isCurtainClosed);
+                }}
+              >
+                {t('curtain.close')}
+              </button>
               <button
                 type="button"
                 onClick={() => {

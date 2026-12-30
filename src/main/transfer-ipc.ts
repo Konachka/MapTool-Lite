@@ -92,7 +92,7 @@ export function registerTransferIpc({ paths, currentState, importer }: TransferO
       const state = await importCampaign(source, target, onProgress, signal);
       const name = basename(source, extname(source));
       await createCampaign(paths.campaigns, name, () =>
-        repairState(state, { id: randomUUID(), name, activeSceneId: null }),
+        repairState(state, { id: randomUUID(), name, activeSceneId: null, curtain: false }),
       );
     });
   });

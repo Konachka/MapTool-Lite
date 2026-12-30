@@ -1,9 +1,11 @@
 import type { User } from './apply-command';
+import { sceneDrawings } from './drawings';
 import { isRevealed, sceneFog } from './fog';
 import {
   activeBattle,
   activeScene,
   BATTLE_KEY,
+  CAMPAIGN_KEY,
   tokenHitPoints,
   type Battle,
   type GameState,
@@ -29,7 +31,9 @@ const visibleBattle = (battle: Battle, seen: Readonly<Record<string, Token>>): B
  */
 export function visibleState(state: GameState, user: User): GameState {
   if (user.role === 'master') return state;
-  const scene = activeScene(state);
+  const campaign = state.campaign[CAMPAIGN_KEY];
+  const isCurtainClosed = campaign?.curtain === true;
+  const scene = isCurtainClosed ? undefined : activeScene(state);
   const fog = scene ? sceneFog(state, scene.id) : [];
 
   const isTokenVisible = (token: Token): boolean =>
@@ -46,8 +50,8 @@ export function visibleState(state: GameState, user: User): GameState {
         {
           ...token,
           notes: '',
-          // How hurt a monster is, is for the Master to tell; the party sees each other's.
-          hitPoints: token.ownerId ? tokenHitPoints(state, token) : null,
+          // How hurt anyone else is, is for the Master to tell.
+          hitPoints: isOwn ? tokenHitPoints(state, token) : null,
           creatureId: null,
           characterId: isOwn ? token.characterId : null,
         },
@@ -55,13 +59,25 @@ export function visibleState(state: GameState, user: User): GameState {
     });
 
   const seen: Readonly<Record<string, Token>> = Object.fromEntries(tokens);
-  const battle = activeBattle(state);
+  const battle = scene && activeBattle(state);
+  const drawings = scene
+    ? sceneDrawings(state, scene.id).filter(
+        ({ authorId, points }) =>
+          !scene.fogEnabled ||
+          authorId === user.id ||
+          points.some((point) => isRevealed(fog, point)),
+      )
+    : [];
 
   return {
-    campaign: state.campaign,
+    campaign:
+      campaign && isCurtainClosed
+        ? { [CAMPAIGN_KEY]: { ...campaign, activeSceneId: null } }
+        : state.campaign,
     scenes: scene ? { [scene.id]: scene } : {},
     tokens: seen,
     fog: Object.fromEntries(fog.map((stroke) => [stroke.id, stroke])),
+    drawings: Object.fromEntries(drawings.map((drawing) => [drawing.id, drawing])),
     characters: keepWhere(state.characters, ({ ownerId }) => ownerId === user.id),
     creatures: {},
     battle: battle ? { [BATTLE_KEY]: visibleBattle(battle, seen) } : {},

@@ -178,7 +178,12 @@ describe('campaign archive', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     await rm(join(images, `${portrait}.webp`));
     await rm(join(maps, mapIds[1] ?? ''), { recursive: true });
-    const campaign = { id: 'campaign-1', name: 'Рудники', activeSceneId: 'dungeon' };
+    const campaign = {
+      id: 'campaign-1',
+      name: 'Рудники',
+      activeSceneId: 'dungeon',
+      curtain: false,
+    };
     const broken = { ...state, campaign: { campaign } };
     await exportCampaign({ state: broken, mapsDirectory: maps, imagesDirectory: images }, archive);
 

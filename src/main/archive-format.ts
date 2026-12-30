@@ -1,7 +1,7 @@
 import type { GameState } from '@shared/game/state';
 
 export const ARCHIVE_FORMAT = 'mtlite';
-export const ARCHIVE_VERSION = 2;
+export const ARCHIVE_VERSION = 3;
 export const MANIFEST_ENTRY = 'manifest.json';
 export const STATE_ENTRY = 'state.json';
 export const MAP_ARCHIVE_EXTENSIONS = ['png', 'jpg'] as const;

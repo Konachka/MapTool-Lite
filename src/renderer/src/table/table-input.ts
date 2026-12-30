@@ -1,4 +1,5 @@
 import { canMoveToken, type User } from '@shared/game/apply-command';
+import { sceneDrawings, touches } from '@shared/game/drawings';
 import { activeScene, type GameState, type Scene, type Token } from '@shared/game/state';
 import type { Point } from '@shared/geometry';
 import { distanceInCells, snapToGrid, snapTokenCenter } from '@shared/grid';
@@ -6,7 +7,7 @@ import { FEET_PER_CELL, SIZE_CELLS } from '@shared/rules/conditions';
 import type { GameClient } from '../game/game-client';
 import type { MapView } from '../view/map-view';
 
-export const TOOLS = ['select', 'ruler', 'pointer', 'fog', 'cell'] as const;
+export const TOOLS = ['select', 'ruler', 'pointer', 'draw', 'fog', 'cell'] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export interface FogBrush {
@@ -16,12 +17,18 @@ export interface FogBrush {
   readonly cells: number;
 }
 
+export interface Pen {
+  readonly color: string;
+  readonly erases: boolean;
+}
+
 /** What the pointer needs to know about the rest of the screen; replaced on every render. */
 export interface InputContext {
   readonly state: GameState;
   readonly user: User;
   readonly tool: Tool;
   readonly fogBrush: FogBrush;
+  readonly pen: Pen;
   readonly selection: ReadonlySet<string>;
   readonly onSelect: (ids: ReadonlySet<string>) => void;
   readonly onOutline: (from: Point, to: Point) => void;
@@ -54,6 +61,13 @@ const SEND_EVERY_MS = 60;
 /** Points of a brush stroke are kept only this far apart, in brush radiuses. */
 const BRUSH_SPACING = 0.25;
 const MAX_BRUSH_POINTS = 1500;
+/** Thickness of a drawn line, in cells. */
+const PEN_WIDTH = 0.08;
+/** On screen: finer movements only make the line heavier to store. */
+const PEN_STEP = 3;
+const MAX_PEN_POINTS = 1500;
+/** On screen, how far from a line the eraser still catches it. */
+const ERASER_REACH = 8;
 /** If the host has not answered a drop by then, the token goes back to where it was. */
 const DROP_TIMEOUT_MS = 3000;
 
@@ -116,6 +130,10 @@ export class TableInput {
       select: () => this.#select(context, scene, pressed, event.shiftKey || event.ctrlKey),
       ruler: () => this.#measure(context, scene, pressed),
       pointer: () => this.#point(pressed),
+      draw: () =>
+        context.pen.erases
+          ? this.#erase(context.user, scene, pressed)
+          : this.#draw(context.pen.color, scene, pressed),
       fog: () => this.#paintFog(context, scene, pressed),
       cell: () => this.#outline(context, pressed),
     };
@@ -332,6 +350,72 @@ export class TableInput {
       this.client.send({ type: 'pointer', point: world });
     }
     return { move: nothing, end: nothing, cancel: nothing };
+  }
+
+  #draw(color: string, scene: Scene, { world: from }: PressedAt): Gesture {
+    const width = scene.grid.size * PEN_WIDTH;
+    let points: readonly Point[] = [from];
+    const show = (): void => {
+      this.view.setSketch({ kind: 'pen', points, width, color });
+    };
+    const send = (): void => {
+      const drawing = {
+        id: crypto.randomUUID(),
+        sceneId: scene.id,
+        color,
+        width,
+        // Fractions of a pixel cannot be seen, but would triple the size of a line.
+        points: points.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) })),
+      };
+      this.client.run({ type: 'drawing.add', drawing });
+    };
+    show();
+    return {
+      move: (_screen, to) => {
+        const last = points.at(-1) ?? from;
+        if (distance(last, to) * this.view.camera.scale < PEN_STEP) return;
+        points = [...points, to];
+        if (points.length >= MAX_PEN_POINTS) {
+          send();
+          points = [to];
+        }
+        show();
+      },
+      end: () => {
+        this.view.setSketch(undefined);
+        send();
+      },
+      cancel: () => {
+        this.view.setSketch(undefined);
+      },
+    };
+  }
+
+  /** Takes away whole lines. A player's eraser does not touch what others have drawn. */
+  #erase(user: User, scene: Scene, { world }: PressedAt): Gesture {
+    const erased = new Set<string>();
+    const wipe = (point: Point): void => {
+      const { state } = this.#context ?? {};
+      if (!state) return;
+      const reach = ERASER_REACH / this.view.camera.scale;
+      const ids = sceneDrawings(state, scene.id)
+        .filter(
+          ({ id, authorId }) => !erased.has(id) && (user.role === 'master' || authorId === user.id),
+        )
+        .filter((drawing) => touches(drawing, point, reach))
+        .map(({ id }) => id);
+      if (!ids.length) return;
+      ids.forEach((id) => erased.add(id));
+      this.client.run({ type: 'drawing.erase', ids });
+    };
+    wipe(world);
+    return {
+      move: (_screen, to) => {
+        wipe(to);
+      },
+      end: nothing,
+      cancel: nothing,
+    };
   }
 
   #paintFog({ fogBrush }: InputContext, scene: Scene, { world: from }: PressedAt): Gesture {

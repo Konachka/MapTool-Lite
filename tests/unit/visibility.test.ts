@@ -40,9 +40,9 @@ describe('what reaches a player', () => {
     });
   });
 
-  test('hit points: the party yes, monsters no', () => {
+  test('hit points of their own tokens only', () => {
     expect(seen.tokens['hero']?.hitPoints?.current).toBe(20);
-    expect(seen.tokens['friend']?.hitPoints?.current).toBe(7);
+    expect(seen.tokens['friend']?.hitPoints).toBeNull();
     expect(seen.tokens['goblin']?.hitPoints).toBeNull();
   });
 
@@ -50,7 +50,7 @@ describe('what reaches a player', () => {
     expect(Object.keys(seen.characters)).toEqual(['hero-sheet']);
     const other = visibleState(tavern(), BORIS);
     expect(other.characters).toEqual({});
-    expect(other.tokens['hero']).toMatchObject({ characterId: null, hitPoints: { current: 20 } });
+    expect(other.tokens['hero']).toMatchObject({ characterId: null, hitPoints: null });
   });
 
   test('secret rolls and newcomers at the door are not announced', () => {

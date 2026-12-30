@@ -1,14 +1,16 @@
-import type { Condition } from '../rules/conditions';
 import { formatDice, parseDice, rollDice, type RandomDie, type RollResult } from '../rules/dice';
 import { initiativeBonus, inTurnOrder, leaveBattle, nextTurn } from './battle';
 import type { Change } from './changes';
 import type { Command, CommandOf, CommandType, Rejection, TokenPatch } from './commands';
+import { sceneDrawings } from './drawings';
 import { sceneFog, wholeMap } from './fog';
+import { shareConditions } from './shared-conditions';
 import {
   activeBattle,
   activeScene,
   BATTLE_KEY,
   CAMPAIGN_KEY,
+  DRAWING_LIMITS,
   type Battle,
   type Character,
   type Combatant,
@@ -84,8 +86,11 @@ const PLAYER_TOKEN_FIELDS: readonly (keyof TokenPatch)[] = [
   'conditions',
 ];
 
+const isSceneOpenToPlayers = (state: GameState, sceneId: string): boolean =>
+  !state.campaign[CAMPAIGN_KEY]?.curtain && sceneId === activeScene(state)?.id;
+
 const isOwnTokenInPlay = ({ state, user }: Context, token: Token): boolean =>
-  token.ownerId === user.id && token.sceneId === activeScene(state)?.id && !token.hidden;
+  token.ownerId === user.id && isSceneOpenToPlayers(state, token.sceneId) && !token.hidden;
 
 const canMove = (context: Context, token: Token): boolean =>
   isMaster(context) ||
@@ -196,32 +201,17 @@ const beginTurn = (state: GameState, battle: Battle): readonly Change[] => {
   ];
 };
 
-/** A condition lifted by hand takes its countdown with it. */
-const forgetEffects = (
-  state: GameState,
-  ids: readonly string[],
-  conditions: readonly Condition[],
-): readonly Change[] => {
-  const battle = state.battle[BATTLE_KEY];
-  const isOver = ({ tokenId, effects }: Combatant): boolean =>
-    ids.includes(tokenId) && effects.some(({ condition }) => !conditions.includes(condition));
-  if (!battle?.entries.some(isOver)) return [];
-  const entries = battle.entries.map((entry) =>
-    isOver(entry)
-      ? {
-          ...entry,
-          effects: entry.effects.filter(({ condition }) => conditions.includes(condition)),
-        }
-      : entry,
-  );
-  return [setBattle({ ...battle, entries })];
-};
-
 const handlers: { readonly [TType in CommandType]: Handler<TType> } = {
   'campaign.rename': ({ name }, { state }) => {
     const campaign = state.campaign[CAMPAIGN_KEY];
     return campaign
       ? [{ table: 'campaign', id: CAMPAIGN_KEY, value: { ...campaign, name } }]
+      : 'missing';
+  },
+  'campaign.curtain': ({ closed }, { state }) => {
+    const campaign = state.campaign[CAMPAIGN_KEY];
+    return campaign
+      ? [{ table: 'campaign', id: CAMPAIGN_KEY, value: { ...campaign, curtain: closed } }]
       : 'missing';
   },
 
@@ -256,6 +246,10 @@ const handlers: { readonly [TType in CommandType]: Handler<TType> } = {
         'fog',
         sceneFog(state, id).map((stroke) => stroke.id),
       ),
+      ...remove(
+        'drawings',
+        sceneDrawings(state, id).map((drawing) => drawing.id),
+      ),
       ...(state.battle[BATTLE_KEY]?.sceneId === id ? [setBattle(undefined)] : []),
       { table: 'scenes', id, value: null },
       { table: 'campaign', id: CAMPAIGN_KEY, value: { ...campaign, activeSceneId } },
@@ -289,10 +283,7 @@ const handlers: { readonly [TType in CommandType]: Handler<TType> } = {
       (tokens.every((token) => isOwnTokenInPlay(context, token)) &&
         Object.keys(patch).every((field) => PLAYER_TOKEN_FIELDS.some((own) => own === field)));
     if (!allowed) return 'forbidden';
-    return [
-      ...tokens.flatMap((token) => updateToken(context, token, patch)),
-      ...(patch.conditions ? forgetEffects(context.state, ids, patch.conditions) : []),
-    ];
+    return tokens.flatMap((token) => updateToken(context, token, patch));
   },
   'token.move': ({ moves }, context) => {
     const tokens = findTokens(
@@ -346,6 +337,36 @@ const handlers: { readonly [TType in CommandType]: Handler<TType> } = {
       { table: 'fog', id, value: { id, sceneId, order: 1, shape: wholeMap(scene) } },
     ];
   },
+
+  'drawing.add': ({ drawing }, context) => {
+    const { state, user } = context;
+    const { id, sceneId } = drawing;
+    if (!state.scenes[sceneId]) return 'missing';
+    if (state.drawings[id]) return 'duplicate';
+    if (!isMaster(context) && !isSceneOpenToPlayers(state, sceneId)) return 'forbidden';
+    const drawn = sceneDrawings(state, sceneId);
+    const oldest = drawn.slice(0, Math.max(0, drawn.length - DRAWING_LIMITS.perScene + 1));
+    const value = { ...drawing, authorId: user.id, order: highestOrder(drawn) + 1 };
+    return [
+      ...remove(
+        'drawings',
+        oldest.map((old) => old.id),
+      ),
+      { table: 'drawings', id, value },
+    ];
+  },
+  'drawing.erase': ({ ids }, context) => {
+    const drawings = ids.map((id) => context.state.drawings[id]);
+    if (!drawings.every((drawing) => drawing !== undefined)) return 'missing';
+    const mayErase =
+      isMaster(context) || drawings.every(({ authorId }) => authorId === context.user.id);
+    return mayErase ? remove('drawings', ids) : 'forbidden';
+  },
+  'drawing.clear': ({ sceneId }, { state }) =>
+    remove(
+      'drawings',
+      sceneDrawings(state, sceneId).map((drawing) => drawing.id),
+    ),
 
   'character.create': ({ character }, context) => {
     if (context.state.characters[character.id]) return 'duplicate';
@@ -517,6 +538,8 @@ const handlers: { readonly [TType in CommandType]: Handler<TType> } = {
 const PLAYER_COMMANDS: readonly CommandType[] = [
   'token.move',
   'token.update',
+  'drawing.add',
+  'drawing.erase',
   'character.create',
   'character.update',
   'character.portrait',
@@ -525,13 +548,17 @@ const PLAYER_COMMANDS: readonly CommandType[] = [
   'dice.roll',
 ];
 
-/** A roll cannot be taken back, and people coming and going is not an edit. */
+/**
+ * A roll cannot be taken back, and people coming and going is not an edit. Undoing the curtain by
+ * accident would show the players what is behind it.
+ */
 const PERMANENT_COMMANDS: readonly CommandType[] = [
   'dice.roll',
   'battle.roll',
   'player.accept',
   'player.remove',
   'scene.activate',
+  'campaign.curtain',
 ];
 
 /** The single way to change a game: checks the right to do it and says what changes. */
@@ -553,7 +580,11 @@ export function applyCommand(
   const result = handle(command, context);
   return typeof result === 'string'
     ? { accepted: false, reason: result }
-    : { accepted: true, changes: result, undoable: !PERMANENT_COMMANDS.includes(command.type) };
+    : {
+        accepted: true,
+        changes: shareConditions(state, result),
+        undoable: !PERMANENT_COMMANDS.includes(command.type),
+      };
 }
 
 /** Whether this user could drag the token right now; the interface asks before offering it. */
