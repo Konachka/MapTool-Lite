@@ -4,6 +4,7 @@ import { MapIdSchema, MAX_MAP_SIDE } from '../maps';
 import { ABILITIES } from '../rules/abilities';
 import { CharacterSheetSchema, HitPointsSchema } from '../rules/character';
 import { CONDITIONS, CREATURE_SIZES, type CreatureSize } from '../rules/conditions';
+import { DiceSkinSchema } from '../rules/dice-skin';
 import { DIE_SIDES, ROLL_MODES } from '../rules/dice';
 
 export const IdSchema = z.string().min(1).max(100);
@@ -199,6 +200,7 @@ export const RollSchema = z.object({
   ),
   modifier: z.number(),
   total: z.number(),
+  skin: DiceSkinSchema.nullable().default(null),
   /** Only the Master sees it. */
   hidden: z.boolean(),
 });

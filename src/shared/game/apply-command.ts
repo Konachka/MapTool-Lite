@@ -1,3 +1,4 @@
+import type { DiceSkin } from '../rules/dice-skin';
 import { formatDice, parseDice, rollDice, type RandomDie, type RollResult } from '../rules/dice';
 import { initiativeBonus, inTurnOrder, leaveBattle, nextTurn } from './battle';
 import type { Change } from './changes';
@@ -128,11 +129,12 @@ interface RollDetails {
   readonly label: string;
   readonly mode: CommandOf<'dice.roll'>['mode'];
   readonly hidden: boolean;
+  readonly skin?: DiceSkin | null | undefined;
 }
 
 /** Throws the dice and writes them into the journal, which forgets its oldest rolls. */
 const throwDice = (
-  { id, formula, label, mode, hidden }: RollDetails,
+  { id, formula, label, mode, hidden, skin = null }: RollDetails,
   { state, user, environment }: Context,
 ): { readonly result: RollResult; readonly changes: readonly Change[] } | Rejection => {
   const parsed = parseDice(formula);
@@ -154,6 +156,7 @@ const throwDice = (
     modifier: result.modifier,
     total: result.total,
     hidden,
+    skin,
   };
   const forgotten = remove(
     'rolls',
@@ -460,7 +463,7 @@ const handlers: { readonly [TType in CommandType]: Handler<TType> } = {
     const battle = activeBattle(state);
     return battle ? [setBattle(leaveBattle(battle, tokenIds))] : 'missing';
   },
-  'battle.roll': ({ id, tokenId, label, mode }, context) => {
+  'battle.roll': ({ id, tokenId, label, mode, skin }, context) => {
     const combatant = findCombatant(context, tokenId);
     if (typeof combatant === 'string') return combatant;
     const formula = formatDice(
@@ -470,7 +473,7 @@ const handlers: { readonly [TType in CommandType]: Handler<TType> } = {
       },
       'd',
     );
-    const thrown = throwDice({ id, formula, label, mode, hidden: false }, context);
+    const thrown = throwDice({ id, formula, label, mode, hidden: false, skin }, context);
     if (typeof thrown === 'string') return thrown;
     const { battle } = combatant;
     return [...thrown.changes, withInitiative(context.state, battle, tokenId, thrown.result.total)];

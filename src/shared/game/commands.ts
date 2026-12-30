@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { GridSchema } from '../grid';
 import { CharacterSheetSchema } from '../rules/character';
 import { CONDITIONS } from '../rules/conditions';
+import { DiceSkinSchema } from '../rules/dice-skin';
 import { ROLL_MODES } from '../rules/dice';
 import {
   BattleSchema,
@@ -115,6 +116,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
     tokenId: IdSchema,
     label: Name,
     mode: z.enum(ROLL_MODES),
+    skin: DiceSkinSchema.nullable().optional(),
   }),
   z.object({
     type: z.literal('battle.setInitiative'),
@@ -138,6 +140,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
     label: Name,
     mode: z.enum(ROLL_MODES),
     hidden: z.boolean(),
+    skin: DiceSkinSchema.nullable().optional(),
   }),
 
   z.object({ type: z.literal('player.accept'), id: IdSchema }),
