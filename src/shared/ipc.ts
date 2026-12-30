@@ -42,7 +42,6 @@ export const IpcChannel = {
   MapImportProgress: 'maps:import-progress',
 
   PrintSheet: 'files:print-sheet',
-  SavePdf: 'files:save-pdf',
   FetchPortrait: 'files:fetch-portrait',
 } as const;
 
@@ -90,7 +89,6 @@ export interface MaptoolApi {
 
   /** Asks where to write a sheet and prints it; false when the user changed their mind. */
   readonly printSheet: (html: string, fileName: string) => Promise<boolean>;
-  readonly savePdf: (data: ArrayBuffer, fileName: string) => Promise<boolean>;
   /** Downloads a portrait from Long Story Short; undefined when it cannot be had. */
   readonly fetchPortrait: (url: string) => Promise<ArrayBuffer | undefined>;
 }

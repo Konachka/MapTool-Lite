@@ -1,6 +1,4 @@
 export const tableRu = {
-  'pdfWindow.unsaved': 'Пометки не сохранены. Закрыть документ без них?',
-  'pdfWindow.discard': 'Закрыть без сохранения',
   'sheet.savePdf': 'Сохранить в PDF',
   'sheet.printFailed': 'Не удалось сохранить лист. Попробуйте ещё раз.',
   'panel.tools': 'Инструменты',
@@ -41,7 +39,6 @@ export const tableRu = {
   'tool.myToken': 'К моему токену',
   'tool.undo': 'Отменить',
   'tool.redo': 'Повторить',
-  'tool.openPdf': 'Открыть PDF',
   'toolHint.select':
     'Перетаскивайте токены и карту. Shift — выбрать несколько. Правая кнопка — меню токена.',
   'toolHint.ruler': 'Проведите линию, чтобы узнать расстояние',
@@ -206,8 +203,6 @@ export const tableRu = {
 } as const;
 
 export const tableEn = {
-  'pdfWindow.unsaved': 'The notes are not saved. Close the document without them?',
-  'pdfWindow.discard': 'Close without saving',
   'sheet.savePdf': 'Save as PDF',
   'sheet.printFailed': 'Could not save the sheet. Try again.',
   'panel.tools': 'Tools',
@@ -248,7 +243,6 @@ export const tableEn = {
   'tool.myToken': 'Go to my token',
   'tool.undo': 'Undo',
   'tool.redo': 'Redo',
-  'tool.openPdf': 'Open a PDF',
   'toolHint.select':
     'Drag tokens and the map. Shift selects several. The right button opens a token menu.',
   'toolHint.ruler': 'Draw a line to measure a distance',

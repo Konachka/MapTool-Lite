@@ -3,7 +3,6 @@ import { commonEn, commonRu } from './common';
 import { tableEn, tableRu } from './table';
 import { diceEn, diceRu } from './dice';
 import { sheetEn, sheetRu } from './sheet';
-import { pdfEn, pdfRu } from './pdf';
 import { tokenImageEn, tokenImageRu } from './tokenImage';
 
 export const LANGUAGES = ['ru', 'en'] as const;
@@ -22,7 +21,6 @@ const ru = {
   ...battleRu,
   ...diceRu,
   ...sheetRu,
-  ...pdfRu,
   ...tokenImageRu,
 } as const;
 
@@ -34,7 +32,6 @@ const en = {
   ...battleEn,
   ...diceEn,
   ...sheetEn,
-  ...pdfEn,
   ...tokenImageEn,
 } as const satisfies Record<MessageKey, string>;
 

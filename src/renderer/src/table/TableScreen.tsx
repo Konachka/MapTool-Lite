@@ -45,7 +45,6 @@ import {
   newToken,
 } from './new-token';
 import { DoorNotices, FailureNotice, RollNotices } from './Notices';
-import { PdfWindow, type OpenPdf } from './PdfWindow';
 import { PlayersDialog } from './PlayersDialog';
 import { SavesDialog } from './SavesDialog';
 import { ScenesPanel, useMapImport } from './ScenesPanel';
@@ -141,7 +140,6 @@ function Table({
   const [feet, setFeet] = useState<number>();
   const [picture, setPicture] = useState<{ readonly file: File; readonly target: ImageTarget }>();
   const [imageFailed, setImageFailed] = useState(false);
-  const [pdf, setPdf] = useState<OpenPdf>();
   const mapImport = useMapImport(client);
   const [diceHost, settledRolls] = useDice(client, state, settings.diceAnimation);
 
@@ -453,19 +451,6 @@ function Table({
               </button>
             </>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              pickFile('.pdf', (file) => {
-                const open = async (): Promise<void> => {
-                  setPdf({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) });
-                };
-                void open();
-              });
-            }}
-          >
-            {t('tool.openPdf')}
-          </button>
           <button type="button" onClick={onExit}>
             {t('table.back')}
           </button>
@@ -697,15 +682,6 @@ function Table({
           language={language}
           onClose={() => {
             setDialog(undefined);
-          }}
-        />
-      )}
-      {pdf && (
-        <PdfWindow
-          t={t}
-          pdf={pdf}
-          onClose={() => {
-            setPdf(undefined);
           }}
         />
       )}
