@@ -11,6 +11,7 @@ interface StartScreenProps {
   readonly onPlay: () => void;
   readonly onJoin: () => void;
   readonly onLanguageChange: (language: Language) => void;
+  readonly onOpenSettings: () => void;
 }
 
 export function StartScreen({
@@ -21,6 +22,7 @@ export function StartScreen({
   onPlay,
   onJoin,
   onLanguageChange,
+  onOpenSettings,
 }: StartScreenProps): ReactElement {
   const actions = [
     { name: 'create', onClick: onPlay },
@@ -62,6 +64,9 @@ export function StartScreen({
             </label>
           ))}
         </fieldset>
+        <button type="button" onClick={onOpenSettings}>
+          {t('settings.title')}
+        </button>
         <span className="version">{t('app.version', { version })}</span>
         {saveFailed && <p role="alert">{t('settings.saveFailed')}</p>}
       </footer>

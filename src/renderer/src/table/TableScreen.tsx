@@ -16,6 +16,7 @@ import {
   type GameState,
   type Token,
 } from '@shared/game/state';
+import { formatDistance } from '@shared/distance';
 import type { Point } from '@shared/geometry';
 import { gridFromOutline } from '@shared/grid';
 import type { Settings } from '@shared/settings';
@@ -24,6 +25,7 @@ import { CreatureLibrary, type CreatureLook, type Placement } from '../creatures
 import { CreatureWindow } from '../creatures/CreatureWindow';
 import { newCreature } from '../creatures/new-creature';
 import type { GameClient } from '../game/game-client';
+import { SettingsDialog } from '../settings/SettingsDialog';
 import { TokenImageDialog } from '../token-image/TokenImageDialog';
 import { pickFile } from '../ui';
 import type { MapView } from '../view/map-view';
@@ -54,6 +56,7 @@ import { sceneModel } from './table-model';
 import { TokenDialog } from './TokenDialog';
 import { TokenMenu } from './TokenMenu';
 import { TokensPanel } from './TokensPanel';
+import { useAttention } from './use-attention';
 import { useDice } from './use-dice';
 import { useShortcuts } from './use-shortcuts';
 
@@ -63,6 +66,7 @@ interface TableScreenProps {
   readonly client: GameClient;
   /** The latest state of the campaign was unreadable and an older one is shown. */
   readonly recovered: boolean;
+  readonly saveFailed: boolean;
   readonly onSettingsChange: (patch: Partial<Settings>) => void;
   readonly onExit: () => void;
 }
@@ -81,7 +85,7 @@ interface TableProps extends TableScreenProps {
 }
 
 type Tab = 'scenes' | 'tokens' | 'characters' | 'battle' | 'journal';
-type Dialog = 'players' | 'saves' | 'creatures';
+type Dialog = 'players' | 'saves' | 'creatures' | 'settings';
 /** What the picture chosen in the dialog is for. */
 type ImageTarget =
   | { readonly kind: 'new' }
@@ -113,6 +117,7 @@ function Table({
   settings,
   client,
   recovered,
+  saveFailed,
   state,
   user,
   onSettingsChange,
@@ -142,6 +147,7 @@ function Table({
   const [imageFailed, setImageFailed] = useState(false);
   const mapImport = useMapImport(client);
   const [diceHost, settledRolls] = useDice(client, state, settings.diceAnimation);
+  useAttention(state, user, settings.attention);
 
   const scene = activeScene(state);
   const model = useMemo(() => sceneModel(state, user, t), [state, user, t]);
@@ -293,7 +299,7 @@ function Table({
         <div ref={diceHost} className="dice-stage" />
         {isOutlining && <p className="stage-hint">{t('grid.outline.onMap')}</p>}
         {scene && feet !== undefined && (
-          <p className="stage-hint">{t('ruler.feet', { feet: String(Math.round(feet)) })}</p>
+          <p className="stage-hint">{formatDistance(feet, settings.distanceUnit, t)}</p>
         )}
         {tool === 'fog' && scene && (
           <FogOptions
@@ -451,6 +457,14 @@ function Table({
               </button>
             </>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setDialog('settings');
+            }}
+          >
+            {t('settings.title')}
+          </button>
           <button type="button" onClick={onExit}>
             {t('table.back')}
           </button>
@@ -551,16 +565,6 @@ function Table({
 
       <EdgePanel side="bottom" label={t('dice.title')}>
         <DiceTray t={t} language={language} isMaster={isMaster} onRoll={roll} />
-        <label className="check dice-animation">
-          <input
-            type="checkbox"
-            checked={settings.diceAnimation}
-            onChange={(event) => {
-              onSettingsChange({ diceAnimation: event.target.checked });
-            }}
-          />
-          {t('dice.animation')}
-        </label>
       </EdgePanel>
 
       {openCharacter && (
@@ -671,6 +675,17 @@ function Table({
           t={t}
           client={client}
           state={state}
+          onClose={() => {
+            setDialog(undefined);
+          }}
+        />
+      )}
+      {dialog === 'settings' && (
+        <SettingsDialog
+          t={t}
+          settings={settings}
+          saveFailed={saveFailed}
+          onChange={onSettingsChange}
           onClose={() => {
             setDialog(undefined);
           }}

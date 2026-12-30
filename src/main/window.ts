@@ -1,10 +1,33 @@
 import { join } from 'node:path';
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, type WebContents } from 'electron';
+import { IpcChannel } from '@shared/ipc';
+import type { Settings } from '@shared/settings';
 
 const WINDOW_SIZE = { width: 1280, height: 800, minWidth: 960, minHeight: 600 } as const;
 const BACKGROUND = '#18211f';
 
-export async function createMainWindow(): Promise<BrowserWindow> {
+const PERCENT = 100;
+
+export const applyInterfaceScale = (contents: WebContents, { interfaceScale }: Settings): void => {
+  contents.setZoomFactor(interfaceScale / PERCENT);
+};
+
+/** The interface keeps the setting, so it hears about every change, whoever made it. */
+function watchFullscreen(window: BrowserWindow): void {
+  const report = (fullscreen: boolean) => () => {
+    window.webContents.send(IpcChannel.FullscreenChanged, fullscreen);
+  };
+  window.on('enter-full-screen', report(true));
+  window.on('leave-full-screen', report(false));
+  window.webContents.on('before-input-event', (event, { type, key, isAutoRepeat }) => {
+    if (key !== 'F11') return;
+    // The built-in menu would answer the same key once more.
+    event.preventDefault();
+    if (type === 'keyDown' && !isAutoRepeat) window.setFullScreen(!window.isFullScreen());
+  });
+}
+
+export async function createMainWindow(settings: Settings): Promise<BrowserWindow> {
   const window = new BrowserWindow({
     ...WINDOW_SIZE,
     show: false,
@@ -25,8 +48,17 @@ export async function createMainWindow(): Promise<BrowserWindow> {
   window.webContents.on('will-navigate', (event) => {
     event.preventDefault();
   });
+  watchFullscreen(window);
+  window.on('focus', () => {
+    window.flashFrame(false);
+  });
+  // Chromium keeps the scale with the page rather than the window, so it needs a loaded page.
+  window.webContents.on('dom-ready', () => {
+    applyInterfaceScale(window.webContents, settings);
+  });
   window.once('ready-to-show', () => {
     window.show();
+    if (settings.fullscreen) window.setFullScreen(true);
   });
 
   const devServerUrl = process.env['ELECTRON_RENDERER_URL'];

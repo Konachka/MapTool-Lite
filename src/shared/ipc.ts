@@ -15,6 +15,11 @@ export const IpcChannel = {
   GetBootstrap: 'app:get-bootstrap',
   SaveSettings: 'settings:save',
 
+  SetFullscreen: 'window:set-fullscreen',
+  FullscreenChanged: 'window:fullscreen-changed',
+  FlashWindow: 'window:flash',
+  OpenDataFolder: 'app:open-data-folder',
+
   ListCampaigns: 'campaigns:list',
   CreateCampaign: 'campaigns:create',
   OpenCampaign: 'campaigns:open',
@@ -53,7 +58,16 @@ export interface Bootstrap {
 /** Everything the interface may ask of the main process; exposed as `window.maptool`. */
 export interface MaptoolApi {
   readonly getBootstrap: () => Promise<Bootstrap>;
+  /** Also applies the size of the interface to the window. */
   readonly saveSettings: (settings: Settings) => Promise<void>;
+
+  readonly setFullscreen: (fullscreen: boolean) => Promise<void>;
+  /** However it happened: from the settings, with F11 or by the system. */
+  readonly onFullscreenChange: (listener: (fullscreen: boolean) => void) => () => void;
+  /** Flashes the button in the taskbar until the window is in front. */
+  readonly flashWindow: () => void;
+  /** Returns false when the system could not show the folder. */
+  readonly openDataFolder: () => Promise<boolean>;
 
   readonly listCampaigns: () => Promise<readonly CampaignListItem[]>;
   readonly createCampaign: (name: string) => Promise<string>;

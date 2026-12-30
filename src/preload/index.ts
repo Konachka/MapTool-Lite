@@ -30,6 +30,14 @@ const api: MaptoolApi = {
   saveSettings: (settings) =>
     ipcRenderer.invoke(IpcChannel.SaveSettings, settings) as Promise<void>,
 
+  setFullscreen: (fullscreen) =>
+    ipcRenderer.invoke(IpcChannel.SetFullscreen, fullscreen) as Promise<void>,
+  onFullscreenChange: (listener) => subscribe<boolean>(IpcChannel.FullscreenChanged, listener),
+  flashWindow: () => {
+    ipcRenderer.send(IpcChannel.FlashWindow);
+  },
+  openDataFolder: () => ipcRenderer.invoke(IpcChannel.OpenDataFolder) as Promise<boolean>,
+
   listCampaigns: () =>
     ipcRenderer.invoke(IpcChannel.ListCampaigns) as Promise<readonly CampaignListItem[]>,
   createCampaign: (name) => ipcRenderer.invoke(IpcChannel.CreateCampaign, name) as Promise<string>,
