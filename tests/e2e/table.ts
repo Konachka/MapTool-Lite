@@ -10,9 +10,11 @@ export const canvasOf = (page: Page): ReturnType<Page['getByTestId']> =>
 
 type Side = 'left' | 'right' | 'bottom';
 
-/** Panels hide at the edges of the window until the mouse gets there. */
+/** Panels hide at the edges of the window until the mouse gets there; the right one has only tabs. */
 export const openPanel = (page: Page, side: Side): Promise<void> =>
-  page.locator(`.edge[data-side="${side}"]`).hover();
+  side === 'right'
+    ? page.locator('.panels-tabs [aria-selected="true"]').hover()
+    : page.locator(`.edge[data-side="${side}"]`).hover();
 
 export const isOnScreen = (page: Page, side: Side): Promise<boolean> =>
   page.locator(`.edge[data-side="${side}"] .edge-content`).evaluate((panel) => {
@@ -29,8 +31,11 @@ export async function leavePanels(page: Page): Promise<void> {
 }
 
 export async function openTab(page: Page, name: string): Promise<void> {
-  await openPanel(page, 'right');
-  await page.getByRole('tab', { name }).click();
+  const tab = page.locator('.panels-tabs').getByRole('tab', { name });
+  await tab.hover();
+  // Hovering does not switch while a field of another tab is being edited.
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
 
 export async function createCampaign(page: Page, name: string): Promise<void> {
@@ -75,4 +80,25 @@ export async function drag(
   await page.mouse.down();
   await page.mouse.move(...(await toScreen(page, ...to)), { steps: 8 });
   await page.mouse.up();
+}
+
+/** The open dice menu stays where it is, whatever way of rolling is chosen in it. */
+export async function expectSteadyDiceMenu(page: Page): Promise<void> {
+  await openPanel(page, 'bottom');
+  const menu = page.locator('.edge[data-side="bottom"] .edge-content');
+  const place = (): Promise<string> =>
+    menu.evaluate((panel) => {
+      const { left, top, width } = panel.getBoundingClientRect();
+      return [left, top, width].map(Math.round).join(' ');
+    });
+  await expect(menu).toHaveCSS('transform', 'none');
+  const before = await place();
+  for (const name of ['преимущество', 'помеха', 'обычный бросок']) {
+    const mode = menu.getByRole('button', { name });
+    await mode.click();
+    await expect(mode).toHaveAttribute('aria-pressed', 'true');
+    // Longer than the panel slides.
+    await page.waitForTimeout(250);
+    expect(await place()).toBe(before);
+  }
 }

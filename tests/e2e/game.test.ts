@@ -7,6 +7,7 @@ import {
   answerFileDialog,
   canvasOf,
   createCampaign,
+  expectSteadyDiceMenu,
   drag,
   hoverAt,
   leavePanels,
@@ -175,7 +176,7 @@ test('a Game Master and two players share one table', async () => {
     });
 
     await test.step('dice are seen by everyone', async () => {
-      await openPanel(anna, 'bottom');
+      await expectSteadyDiceMenu(anna);
       await anna.getByLabel('Что бросить').fill('2к6+к20+3');
       await anna.screenshot({ path: 'test-results/g-dice-tray.png' });
       await anna.getByLabel('Что бросить').press('Enter');

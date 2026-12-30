@@ -67,7 +67,7 @@ export function SettingsDialog({
       className="settings"
       onClose={onClose}
     >
-      <div className="tabs settings-tabs" role="tablist">
+      <div className="settings-tabs" role="tablist">
         {SECTIONS.map((option) => (
           <button
             key={option}

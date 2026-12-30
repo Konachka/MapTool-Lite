@@ -253,7 +253,7 @@ button.danger-text {
 }
 
 .edge {
-  --edge-hidden: 100%;
+  --edge-hidden: translateX(100%);
   --edge-tab: 1.5rem;
   position: absolute;
   inset-block: 0;
@@ -262,7 +262,7 @@ button.danger-text {
 }
 
 .edge[data-side='left'] {
-  --edge-hidden: -100%;
+  --edge-hidden: translateX(-100%);
   right: auto;
   left: 0;
 }
@@ -299,7 +299,7 @@ button.danger-text {
   width: 20rem;
   background: var(--panel);
   overflow-y: auto;
-  transform: translateX(var(--edge-hidden));
+  transform: var(--edge-hidden);
   transition: transform 160ms ease-in 300ms;
 }
 
@@ -456,6 +456,7 @@ button.danger-text {
 }
 
 .edge[data-side='bottom'] {
+  --edge-hidden: translateY(100%);
   inset: auto 25% 0;
   width: auto;
   height: var(--edge-tab);
@@ -481,13 +482,8 @@ button.danger-text {
   width: min(34rem, 90vw);
   padding: 0.75rem;
   border-radius: 8px 8px 0 0;
-  transform: translate(-50%, 100%);
-}
-
-.edge[data-side='bottom']:hover .edge-content,
-.edge[data-side='bottom']:has(:focus-visible) .edge-content,
-.edge[data-side='bottom']:has(input:not([type='checkbox']):focus) .edge-content {
-  transform: translate(-50%, 0);
+  /* Not a part of `transform`, which every way of opening a panel resets. */
+  translate: -50% 0;
 }
 
 .table-loading {
@@ -543,28 +539,6 @@ button.danger-text {
 
 .switch button:last-child {
   border-radius: 0 6px 6px 0;
-}
-
-.tabs {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  display: flex;
-  background: var(--panel);
-  border-bottom: 1px solid #3a4a44;
-}
-
-.tabs button {
-  flex: 1;
-  padding: 0.75rem 0;
-  font-size: 0.875rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-}
-
-.tabs button[aria-selected='true'] {
-  border-color: var(--accent);
 }
 
 .panel-section h3 {

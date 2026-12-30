@@ -1,0 +1,55 @@
+/* The map stays reachable between the tabs and the corners of the window. */
+.edge[data-own-tabs='true'] {
+  pointer-events: none;
+}
+
+.edge[data-own-tabs='true'] .edge-content {
+  overflow: visible;
+  pointer-events: auto;
+}
+
+.panels-content {
+  height: 100%;
+  overflow-y: auto;
+}
+
+/* Fastened to the panel from outside, so that the tabs travel with it and stay in sight. */
+.panels-tabs {
+  --panels-top: 0rem;
+  position: absolute;
+  top: calc(50% + var(--panels-top) / 2);
+  right: 100%;
+  display: grid;
+  gap: 0.125rem;
+  width: var(--edge-tab);
+  translate: 0 -50%;
+}
+
+/* Below the order of turns, which an open panel would otherwise push the tabs onto. */
+.table[data-battle='true'] .panels-tabs {
+  --panels-top: 7rem;
+}
+
+/* Low windows, or a large interface scale, get tighter tabs: all of them have to fit. */
+.panels-tabs button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: clamp(0.125rem, (100vh - 22rem) * 0.1, 0.75rem) 0;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  line-height: 1;
+  background: var(--panel);
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+}
+
+.panels-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+.panels-tabs button[aria-selected='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}

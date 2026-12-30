@@ -104,21 +104,21 @@ export function DiceTray({ t, language, isMaster, onRoll }: DiceTrayProps): Reac
         </button>
       </div>
       <div className="row">
-        <select
-          value={mode}
-          aria-label={t('dice.mode')}
-          disabled={Boolean(formula) && !canHaveAdvantage(formula ?? { groups: [], modifier: 0 })}
-          onChange={(event) => {
-            const next = ROLL_MODES.find((known) => known === event.target.value);
-            if (next) setMode(next);
-          }}
-        >
+        <div className="switch" role="group" aria-label={t('dice.mode')}>
           {ROLL_MODES.map((option) => (
-            <option key={option} value={option}>
+            <button
+              key={option}
+              type="button"
+              aria-pressed={mode === option}
+              disabled={formula && !canHaveAdvantage(formula)}
+              onClick={() => {
+                setMode(option);
+              }}
+            >
               {t(`rollMode.${option}`)}
-            </option>
+            </button>
           ))}
-        </select>
+        </div>
         {isMaster && (
           <label className="check">
             <input

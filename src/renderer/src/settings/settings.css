@@ -13,7 +13,22 @@
 }
 
 .settings-tabs {
+  display: flex;
   flex: none;
+  border-bottom: 1px solid #3a4a44;
+}
+
+.settings-tabs button {
+  flex: 1;
+  padding: 0.75rem 0;
+  font-size: 0.875rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+.settings-tabs button[aria-selected='true'] {
+  border-color: var(--accent);
 }
 
 .settings > .notice {

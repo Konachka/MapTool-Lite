@@ -40,6 +40,7 @@ import { DiceTray, type RollRequest } from './DiceTray';
 import { DrawOptions, PEN_COLORS } from './DrawOptions';
 import { EdgePanel } from './EdgePanel';
 import { FogOptions } from './FogOptions';
+import { GameTabs, type GameTab } from './GameTabs';
 import { GridPanel } from './GridPanel';
 import { JournalPanel } from './JournalPanel';
 import { MapCanvas } from './MapCanvas';
@@ -88,7 +89,6 @@ interface TableProps extends TableScreenProps {
   readonly user: User;
 }
 
-type Tab = 'scenes' | 'tokens' | 'characters' | 'battle' | 'journal';
 type Dialog = 'players' | 'saves' | 'creatures' | 'settings';
 /** What the picture chosen in the dialog is for. */
 type ImageTarget =
@@ -132,7 +132,7 @@ function Table({
   const { status } = useSyncExternalStore(client.subscribe, client.getSnapshot);
   const [view, setView] = useState<MapView>();
   const [tool, setTool] = useState<Tool>('select');
-  const [tab, setTab] = useState<Tab>(isMaster ? 'scenes' : 'characters');
+  const [tab, setTab] = useState<GameTab>(isMaster ? 'scenes' : 'characters');
   const [dialog, setDialog] = useState<Dialog>();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [menu, setMenu] = useState<{ readonly tokenId: string; readonly at: Point }>();
@@ -312,7 +312,7 @@ function Table({
     if (file && isMaster) void mapImport.start(() => window.maptool.importMapFile(file));
   };
 
-  const tabs: readonly Tab[] = isMaster ? MASTER_TABS : PLAYER_TABS;
+  const tabs: readonly GameTab[] = isMaster ? MASTER_TABS : PLAYER_TABS;
   const tools: readonly Tool[] = isMaster ? MASTER_TOOLS : PLAYER_TOOLS;
   const waitsForMap = isMaster && !scene;
   return (
@@ -503,27 +503,14 @@ function Table({
         </nav>
       </EdgePanel>
 
-      <EdgePanel
-        side="right"
-        label={t('panel.game')}
-        pinned={waitsForMap || mapImport.state.status !== 'idle'}
+      <GameTabs
+        t={t}
+        tabs={tabs}
+        tab={tab}
+        onTabChange={setTab}
+        pinnedTab={waitsForMap || mapImport.state.status !== 'idle' ? 'scenes' : undefined}
       >
-        <div className="tabs" role="tablist">
-          {tabs.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="tab"
-              aria-selected={tab === option}
-              onClick={() => {
-                setTab(option);
-              }}
-            >
-              {t(`tab.${option}`)}
-            </button>
-          ))}
-        </div>
-        <div className="panel" role="tabpanel">
+        <div className="panel">
           {tab === 'scenes' && isMaster && (
             <>
               <ScenesPanel t={t} client={client} state={state} mapImport={mapImport} />
@@ -594,7 +581,7 @@ function Table({
           )}
           {tab === 'journal' && <JournalPanel t={t} language={language} rolls={state.rolls} />}
         </div>
-      </EdgePanel>
+      </GameTabs>
 
       <EdgePanel side="bottom" label={t('dice.title')}>
         <DiceTray t={t} language={language} isMaster={isMaster} onRoll={roll} />
