@@ -294,6 +294,9 @@ test('maps and pictures are only for those who were let in', () => {
   const mapId = host.state.scenes['tavern']?.mapId ?? '';
   expect(host.canReadMap(token, mapId, undefined)).toBe(true);
   expect(host.canReadMap(token, 'b'.repeat(64), undefined)).toBe(false);
+  master.command({ type: 'campaign.curtain', closed: true });
+  expect(host.canReadMap(token, mapId, undefined)).toBe(false);
+  master.command({ type: 'campaign.curtain', closed: false });
   master.command({ type: 'scene.update', id: 'tavern', patch: { fogEnabled: true } });
   expect(host.canReadMap(token, mapId, { left: 0, top: 0, right: 512, bottom: 512 })).toBe(false);
   client.connection?.close();

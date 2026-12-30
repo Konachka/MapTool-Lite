@@ -1,15 +1,17 @@
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import { launch, withTemporaryDirectory } from './launch';
 import {
   answerFileDialog,
   canvasOf,
   createCampaign,
+  drag,
   leavePanels,
   openPanel,
   openTab,
   pick,
+  toScreen,
 } from './table';
 
 test('monsters from the library fight a player in turns', async () => {
@@ -150,6 +152,64 @@ test('monsters from the library fight a player in turns', async () => {
     await card.getByRole('button', { name: 'Закрыть' }).click();
 
     await leavePanels(master);
+    const playerHero = async (): Promise<[number, number]> => {
+      await openTab(player, 'Токены');
+      await player.locator('.item-list').getByRole('button', { name: 'Артьйом' }).click();
+      await leavePanels(player);
+      const { x, y } = await middleOf(player);
+      return [x, y];
+    };
+    await test.step('conditions are the same on the token and in the sheet', async () => {
+      await player.mouse.click(...(await playerHero()), { button: 'right' });
+      await player.locator('.token-menu').getByRole('button', { name: 'Ослеплён' }).click();
+      await player.locator('.token-menu').getByRole('button', { name: 'Открыть лист' }).click();
+      const sheet = player.locator('.sheet-window');
+      const blinded = sheet.getByRole('button', { name: 'Ослеплён' });
+      await expect(blinded).toHaveAttribute('aria-pressed', 'true');
+      await blinded.click();
+      await expect(blinded).toHaveAttribute('aria-pressed', 'false');
+      await player.locator('.sheet-window-bar').getByRole('button', { name: 'Закрыть' }).click();
+      await player.mouse.click(...(await playerHero()), { button: 'right' });
+      const onToken = player.locator('.token-menu').getByRole('button', { name: 'Ослеплён' });
+      await expect(onToken).toHaveAttribute('aria-pressed', 'false');
+      await player.keyboard.press('Escape');
+    });
+
+    await test.step('lines are seen by everyone and can be erased', async () => {
+      for (const page of [master, player]) {
+        await openPanel(page, 'left');
+        await page.getByRole('button', { name: 'Рисование' }).click();
+        await leavePanels(page);
+      }
+      await master.getByRole('button', { name: 'Синий' }).click();
+      await drag(master, [500, 1000], [1500, 1150]);
+      await drag(player, [600, 1200], [1300, 1250]);
+      await expect.poll(() => colorAt(player, 1000, 1075)).toBe('blue');
+      await expect.poll(() => colorAt(master, 950, 1225)).toBe('red');
+      await player.screenshot({ path: 'test-results/b-drawing-player.png' });
+      await master.screenshot({ path: 'test-results/b-drawing-master.png' });
+      await player.getByRole('button', { name: 'Ластик' }).click();
+      await drag(player, [1000, 1000], [950, 1300]);
+      await expect.poll(() => colorAt(master, 950, 1225)).toBe('map');
+      await expect.poll(() => colorAt(player, 1000, 1075)).toBe('blue');
+      await master.getByRole('button', { name: 'Стереть всё' }).click();
+      await expect.poll(() => colorAt(player, 1000, 1075)).toBe('map');
+      for (const page of [master, player]) await page.keyboard.press('Escape');
+    });
+
+    await test.step('the map can be hidden', async () => {
+      await openPanel(master, 'left');
+      await master.getByRole('button', { name: 'Скрыть карту' }).click();
+      await expect(player.locator('.curtain')).toBeVisible();
+      await expect(player.locator('.battle-bar')).toBeHidden();
+      await leavePanels(player);
+      await leavePanels(master);
+      await player.screenshot({ path: 'test-results/b-curtain-player.png' });
+      await master.screenshot({ path: 'test-results/b-curtain-master.png' });
+      await master.getByRole('button', { name: 'Показать игрокам' }).click();
+      await expect(player.locator('.curtain')).toBeHidden();
+      await expect(player.locator('.battle-bar')).toBeVisible();
+    });
     const next = master.locator('.battle-bar').getByRole('button', { name: 'Следующий ход' });
     await next.click();
     await expect(player.getByText('Ваш ход!')).toBeHidden();
@@ -165,7 +225,19 @@ test('monsters from the library fight a player in turns', async () => {
   });
 });
 
-async function middleOf(page: Parameters<typeof canvasOf>[0]): Promise<{ x: number; y: number }> {
+/** The colour of the map's pixel, as far as this test can tell them apart. */
+async function colorAt(page: Page, x: number, y: number): Promise<string> {
+  const [left, top] = await toScreen(page, x, y);
+  const clip = { x: Math.round(left), y: Math.round(top), width: 1, height: 1 };
+  const { data } = await sharp(await page.screenshot({ clip }))
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const [red = 0, , blue = 0] = data;
+  if (blue > red) return 'blue';
+  return red > 200 ? 'red' : 'map';
+}
+
+async function middleOf(page: Page): Promise<{ x: number; y: number }> {
   const box = await canvasOf(page).boundingBox();
   if (!box) throw new Error('The map canvas is not on screen');
   return { x: box.width / 2, y: box.height / 2 };
