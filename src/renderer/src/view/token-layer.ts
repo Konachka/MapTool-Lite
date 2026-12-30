@@ -3,7 +3,9 @@ import type { Token } from '@shared/game/state';
 import type { Point } from '@shared/geometry';
 import type { Grid } from '@shared/grid';
 import type { HitPoints } from '@shared/rules/character';
-import { SIZE_CELLS } from '@shared/rules/conditions';
+import { SIZE_CELLS, type Condition } from '@shared/rules/conditions';
+import type { Settings } from '@shared/settings';
+import { ConditionRow, IconTextures } from './condition-row';
 import { createTokenTexture, lookKey } from './token-texture';
 
 export interface TokenModel {
@@ -11,14 +13,23 @@ export interface TokenModel {
   readonly hitPoints: HitPoints | null;
   /** It is this one's turn in the battle. */
   readonly isActing: boolean;
-  /** Ready to show, in the language of the interface. */
-  readonly conditions: string;
+  readonly conditions: readonly Condition[];
 }
+
+export interface TokenOptions {
+  /** `hover` names the selected tokens and the one below the pointer. */
+  readonly names: Settings['tokenNames'];
+  /** Whether to show icons of conditions. */
+  readonly conditions: boolean;
+}
+
+export const DEFAULT_TOKEN_OPTIONS: TokenOptions = { names: 'always', conditions: true };
 
 interface TokenView {
   readonly container: Container;
   readonly picture: Sprite;
   readonly marks: Graphics;
+  readonly icons: ConditionRow;
   readonly label: Text;
   model: TokenModel;
   look: string;
@@ -52,7 +63,10 @@ export class TokenLayer {
   readonly container = new Container({ sortableChildren: true });
   readonly #views = new Map<string, TokenView>();
   readonly #textures = new Map<string, Promise<Texture>>();
+  readonly #iconTextures = new IconTextures();
   #selected: ReadonlySet<string> = new Set();
+  #hovered: string | undefined;
+  #options = DEFAULT_TOKEN_OPTIONS;
   #grid: Grid | undefined;
   #destroyed = false;
 
@@ -78,6 +92,14 @@ export class TokenLayer {
 
   select(ids: ReadonlySet<string>): void {
     this.#selected = ids;
+  }
+
+  setHovered(id: string | undefined): void {
+    this.#hovered = id;
+  }
+
+  setOptions(options: TokenOptions): void {
+    this.#options = options;
   }
 
   /** Shows tokens where a hand holds them; `null` puts them back. */
@@ -125,6 +147,7 @@ export class TokenLayer {
     this.container.destroy({ children: true });
     this.#textures.forEach((texture) => void release(texture));
     this.#textures.clear();
+    this.#iconTextures.destroy();
   }
 
   #side({ size }: Token): number {
@@ -134,6 +157,7 @@ export class TokenLayer {
   #create(model: TokenModel): TokenView {
     const picture = new Sprite({ texture: Texture.EMPTY, anchor: 0.5 });
     const marks = new Graphics();
+    const icons = new ConditionRow(this.#iconTextures);
     const label = new Text({
       anchor: { x: 0.5, y: 0 },
       style: {
@@ -145,12 +169,13 @@ export class TokenLayer {
         stroke: { color: '#101816', width: 4, join: 'round' },
       },
     });
-    const container = new Container({ children: [picture, marks, label] });
+    const container = new Container({ children: [picture, marks, icons.container, label] });
     this.container.addChild(container);
     const view: TokenView = {
       container,
       picture,
       marks,
+      icons,
       label,
       model,
       look: '',
@@ -163,7 +188,8 @@ export class TokenLayer {
 
   #dress(view: TokenView): void {
     const { token, conditions } = view.model;
-    view.label.text = conditions ? `${token.name}\n${conditions}` : token.name;
+    view.label.text = token.name;
+    view.icons.update(conditions);
     const look = lookKey(token);
     if (look === view.look) return;
     view.look = look;
@@ -184,7 +210,7 @@ export class TokenLayer {
   }
 
   #place(view: TokenView, scale: number): void {
-    const { container, picture, marks, label, model, shown } = view;
+    const { container, picture, marks, icons, label, model, shown } = view;
     const { token, hitPoints } = model;
     const side = this.#side(token);
     const onScreen = side * scale;
@@ -194,9 +220,15 @@ export class TokenLayer {
     picture.setSize(side);
     picture.angle = token.rotation;
     picture.alpha = isDead ? DEAD_OPACITY : 1;
-    label.visible = Boolean(label.text) && onScreen >= SMALLEST_LABELLED;
+    const isLarge = onScreen >= SMALLEST_LABELLED;
+    const below = side / 2 + LABEL_GAP / scale;
+    icons.container.visible = this.#options.conditions && isLarge;
+    icons.container.scale.set(1 / scale);
+    icons.container.y = below;
+    const iconsHeight = icons.container.visible ? icons.arrange(onScreen) : 0;
+    label.visible = Boolean(label.text) && isLarge && this.#isNamed(token.id);
     label.scale.set(1 / scale);
-    label.y = side / 2 + LABEL_GAP / scale;
+    label.y = below + iconsHeight / scale;
 
     marks.clear();
     if (isDead) this.#drawCross(marks, side);
@@ -213,6 +245,12 @@ export class TokenLayer {
         color: SELECTION_COLOR,
       });
     }
+  }
+
+  #isNamed(id: string): boolean {
+    const { names } = this.#options;
+    if (names === 'hover') return id === this.#hovered || this.#selected.has(id);
+    return names === 'always';
   }
 
   #drawCross(marks: Graphics, side: number): void {

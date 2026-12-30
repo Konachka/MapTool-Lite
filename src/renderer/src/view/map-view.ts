@@ -16,7 +16,12 @@ import { DrawingLayer } from './drawing-layer';
 import { FogLayer } from './fog-layer';
 import { drawSketch, PointerMarks, type Sketch } from './sketch';
 import { TileLayer, type TileStats } from './tile-layer';
-import { TokenLayer, type TokenModel } from './token-layer';
+import {
+  DEFAULT_TOKEN_OPTIONS,
+  TokenLayer,
+  type TokenModel,
+  type TokenOptions,
+} from './token-layer';
 
 export interface SceneModel {
   readonly scene: Scene;
@@ -69,6 +74,8 @@ export class MapView {
   #stage: Stage | undefined;
   #camera: Camera = { center: { x: 0, y: 0 }, scale: 1 };
   #sketch: Sketch | undefined;
+  #tokenOptions = DEFAULT_TOKEN_OPTIONS;
+  #hovered: string | undefined;
   #frame: number | undefined;
   #isDestroyed = false;
 
@@ -145,6 +152,20 @@ export class MapView {
     this.#invalidate();
   }
 
+  setTokenOptions(options: TokenOptions): void {
+    this.#tokenOptions = options;
+    this.#stage?.tokens.setOptions(options);
+    this.#invalidate();
+  }
+
+  /** Cheap to call on every move of the pointer. */
+  setHovered(id: string | undefined): void {
+    if (id === this.#hovered) return;
+    this.#hovered = id;
+    this.#stage?.tokens.setHovered(id);
+    this.#invalidate();
+  }
+
   holdToken(id: string, point: Point | null, immediately: boolean): void {
     this.#stage?.tokens.hold(id, point, immediately);
     this.#invalidate();
@@ -195,6 +216,8 @@ export class MapView {
     };
     const tiles = new TileLayer(scene, redraw);
     const tokens = new TokenLayer(redraw);
+    tokens.setOptions(this.#tokenOptions);
+    tokens.setHovered(this.#hovered);
     const fog = new FogLayer(scene, isMaster);
     this.#world.addChild(tiles.container);
     const drawings = new DrawingLayer();

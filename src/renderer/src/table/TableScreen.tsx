@@ -144,7 +144,7 @@ function Table({
   const [diceHost, settledRolls] = useDice(client, state, settings.diceAnimation);
 
   const scene = activeScene(state);
-  const model = useMemo(() => sceneModel(state, user, t), [state, user, t]);
+  const model = useMemo(() => sceneModel(state, user), [state, user]);
   // Tokens can vanish or leave with another scene while they are selected.
   const selection = useMemo(
     () => new Set([...selected].filter((id) => state.tokens[id]?.sceneId === scene?.id)),

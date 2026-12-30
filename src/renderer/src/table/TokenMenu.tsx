@@ -4,6 +4,7 @@ import { activeBattle, tokenHitPoints, type GameState, type Token } from '@share
 import type { Point } from '@shared/geometry';
 import { CONDITIONS, type Condition } from '@shared/rules/conditions';
 import type { Translate } from '../App';
+import { ConditionIcon } from '../conditions/ConditionIcon';
 import type { GameClient } from '../game/game-client';
 import { HitPointsEditor } from './HitPointsEditor';
 
@@ -122,6 +123,7 @@ export function TokenMenu({
               toggleCondition(condition);
             }}
           >
+            <ConditionIcon condition={condition} />
             {t(`sheet.condition.${condition}`)}
           </button>
         ))}
