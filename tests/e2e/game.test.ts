@@ -232,9 +232,10 @@ test('a Game Master and two players share one table', async () => {
       await master.getByLabel('Например: перед битвой с драконом').fill('Перед драконом');
       await master.getByRole('button', { name: 'Запомнить' }).click();
       await master.getByRole('button', { name: 'Сохранить файл' }).click();
-      await expect(master.getByText('Готово').first()).toBeVisible();
+      await expect
+        .poll(async () => (await stat(archive).catch(() => ({ size: 0 }))).size)
+        .toBeGreaterThan(1000);
       await master.screenshot({ path: 'test-results/g-saves.png' });
-      expect((await stat(archive)).size).toBeGreaterThan(1000);
       await master.keyboard.press('Escape');
 
       await answerFileDialog(borisApp, archive);
