@@ -54,7 +54,7 @@ export function useDice(
       window.clearTimeout(clearing);
       const color = latest.current.state.players[roll.userId]?.color ?? DEFAULT_FRAME_COLOR;
       try {
-        await stage.roll({ id: roll.id, dice: roll.dice, color });
+        await stage.roll({ id: roll.id, dice: roll.dice, color, skin: roll.skin });
       } catch (error) {
         console.error('The dice could not be shown', error);
       }

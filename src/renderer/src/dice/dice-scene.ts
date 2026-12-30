@@ -1,5 +1,5 @@
+import type { DiceSkin } from '@shared/rules/dice-skin';
 import {
-  Color,
   DirectionalLight,
   HemisphereLight,
   Mesh,
@@ -12,11 +12,13 @@ import {
   ShadowMaterial,
   Vector3,
   WebGLRenderer,
+  type WebGLRenderTarget,
   type BufferGeometry,
 } from 'three';
-import { cameraHeight, FIELD_OF_VIEW } from './camera';
+import { applyView, FIELD_OF_VIEW, WHOLE_VIEW, type DiceView } from './camera';
 import { buildDieGeometry } from './die-geometry';
 import { paintDieTexture } from './die-texture';
+import { buildMetalEnvironment } from './metal-environment';
 import { solidKindOf, type DieFaces } from './numbering';
 import type { PlannedDie, RollPlan } from './plan';
 import { ARENA, ORIENTATION_OFFSET, POSE_SIZE } from './simulate';
@@ -69,21 +71,27 @@ export class DiceScene {
   readonly #geometries = new Map<SolidKind, BufferGeometry>();
   #dice: readonly ShownDie[] = [];
   #plan: RollPlan | undefined;
+  #view = WHOLE_VIEW;
+  #size = { width: 1, height: 1 };
+  /** Reflections for metal dice, built when the first of them is thrown. */
+  #environment: WebGLRenderTarget | undefined;
 
   /** Throws when WebGL is not available. */
   constructor(canvas: HTMLCanvasElement) {
     this.#renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
     this.#renderer.shadowMap.enabled = true;
     this.#renderer.shadowMap.type = PCFShadowMap;
+    // Shadows change only when dice move, not when the view does.
+    this.#renderer.shadowMap.autoUpdate = false;
   }
 
-  show(plan: RollPlan, color: string): void {
+  show(plan: RollPlan, color: string, skin: DiceSkin | null): void {
     this.clear();
     this.#plan = plan;
-    const tint = new Color(color);
     const materials = new Map<DieFaces, MeshStandardMaterial>();
     this.#dice = plan.dice.map((planned) => {
-      const material = materials.get(planned.faces) ?? this.#createMaterial(planned.faces, tint);
+      const material =
+        materials.get(planned.faces) ?? this.#createMaterial(planned.faces, color, skin);
       materials.set(planned.faces, material);
       const mesh = new Mesh(this.#geometryOf(solidKindOf(planned.faces)), material);
       mesh.castShadow = true;
@@ -114,6 +122,7 @@ export class DiceScene {
         .multiply(turn);
       mesh.scale.setScalar(size);
     });
+    this.#renderer.shadowMap.needsUpdate = true;
     this.render();
   }
 
@@ -130,20 +139,33 @@ export class DiceScene {
       mesh.material = material;
       mesh.castShadow = false;
     }
-    this.drawFrame(this.#plan?.frameCount ?? 0);
+    // Never so early that the dice are still growing.
+    this.drawFrame(Math.max(this.#plan?.frameCount ?? 0, APPEAR_FRAMES));
   }
 
   resize(width: number, height: number, pixelRatio: number): void {
     if (!width || !height) return;
     this.#renderer.setPixelRatio(pixelRatio);
     this.#renderer.setSize(width, height, false);
-    this.#camera.aspect = width / height;
-    this.#camera.position.z = cameraHeight(this.#camera.aspect);
-    this.#camera.updateProjectionMatrix();
+    this.#size = { width, height };
+    applyView(this.#camera, this.#view, this.#size);
     this.render();
   }
 
+  /** Returns whether the picture has to be drawn again. */
+  setView(view: DiceView): boolean {
+    const { zoom, x, y } = this.#view;
+    if (view.zoom === zoom && view.x === x && view.y === y) return false;
+    this.#view = view;
+    applyView(this.#camera, view, this.#size);
+    return this.#dice.length > 0;
+  }
+
   render(): void {
+    if (!this.#dice.length) {
+      this.#renderer.clear();
+      return;
+    }
     this.#renderer.render(this.#table.scene, this.#camera);
   }
 
@@ -163,6 +185,7 @@ export class DiceScene {
     this.clear();
     for (const geometry of this.#geometries.values()) geometry.dispose();
     this.#table.dispose();
+    this.#environment?.dispose();
     this.#renderer.dispose();
     // Browsers keep only a few contexts alive; waiting for garbage collection could cost the map its own.
     this.#renderer.forceContextLoss();
@@ -174,9 +197,16 @@ export class DiceScene {
     return geometry;
   }
 
-  #createMaterial(faces: DieFaces, color: Color): MeshStandardMaterial {
-    const map = paintDieTexture(faces, color);
+  #createMaterial(faces: DieFaces, color: string, skin: DiceSkin | null): MeshStandardMaterial {
+    const map = paintDieTexture(faces, color, skin);
     map.anisotropy = this.#renderer.capabilities.getMaxAnisotropy();
-    return new MeshStandardMaterial({ map, roughness: 0.42 });
+    if (skin?.pattern !== 'metal') return new MeshStandardMaterial({ map, roughness: 0.42 });
+    this.#environment ??= buildMetalEnvironment(this.#renderer);
+    return new MeshStandardMaterial({
+      map,
+      metalness: 0.9,
+      roughness: 0.34,
+      envMap: this.#environment.texture,
+    });
   }
 }

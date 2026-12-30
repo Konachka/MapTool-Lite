@@ -1,4 +1,5 @@
 import type { RolledDie } from '@shared/rules/dice';
+import type { DiceSkin } from '@shared/rules/dice-skin';
 import { Quaternion } from 'three';
 import { hasLabel, solidKindOf, targetsOf, turnForLabel, type DieFaces } from './numbering';
 import { ORIENTATION_OFFSET, POSE_SIZE, simulate, type Simulation } from './simulate';
@@ -8,7 +9,9 @@ const MAX_DICE = 50;
 export interface DiceRoll {
   readonly id: string;
   readonly dice: readonly RolledDie[];
+  /** Of the dice without a skin. */
   readonly color: string;
+  readonly skin: DiceSkin | null;
 }
 
 export interface PlannedDie {

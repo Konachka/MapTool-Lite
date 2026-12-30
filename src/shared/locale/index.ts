@@ -2,6 +2,7 @@ import { battleEn, battleRu } from './battle';
 import { commonEn, commonRu } from './common';
 import { tableEn, tableRu } from './table';
 import { diceEn, diceRu } from './dice';
+import { diceSkinEn, diceSkinRu } from './diceSkin';
 import { sheetEn, sheetRu } from './sheet';
 import { tokenImageEn, tokenImageRu } from './tokenImage';
 
@@ -20,6 +21,7 @@ const ru = {
   ...tableRu,
   ...battleRu,
   ...diceRu,
+  ...diceSkinRu,
   ...sheetRu,
   ...tokenImageRu,
 } as const;
@@ -31,6 +33,7 @@ const en = {
   ...tableEn,
   ...battleEn,
   ...diceEn,
+  ...diceSkinEn,
   ...sheetEn,
   ...tokenImageEn,
 } as const satisfies Record<MessageKey, string>;
