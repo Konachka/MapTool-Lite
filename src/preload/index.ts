@@ -67,8 +67,6 @@ const api: MaptoolApi = {
 
   printSheet: (html, fileName) =>
     ipcRenderer.invoke(IpcChannel.PrintSheet, html, fileName) as Promise<boolean>,
-  savePdf: (data, fileName) =>
-    ipcRenderer.invoke(IpcChannel.SavePdf, data, fileName) as Promise<boolean>,
   fetchPortrait: (url) =>
     ipcRenderer.invoke(IpcChannel.FetchPortrait, url) as Promise<ArrayBuffer | undefined>,
 };

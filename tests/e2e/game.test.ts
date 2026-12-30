@@ -212,46 +212,6 @@ test('a Game Master and two players share one table', async () => {
       await anna.keyboard.press('Escape');
     });
 
-    await test.step('a PDF is opened for notes', async () => {
-      await openPanel(boris, 'left');
-      await pick(boris, 'Открыть PDF', join(FIXTURES, 'lss-monk.pdf'));
-      await expect(boris.locator('.pdf-window canvas').first()).toBeVisible({ timeout: 20_000 });
-      await boris.waitForTimeout(1500);
-      await boris.screenshot({ path: 'test-results/g-pdf.png' });
-      await boris.getByRole('button', { name: /^Текст/ }).click();
-      await boris
-        .locator('.pdf-notes-layer')
-        .first()
-        .click({ position: { x: 300, y: 60 } });
-      await boris.keyboard.type('Пометка');
-      await boris.keyboard.press('Escape');
-      const saveNotes = boris.locator('.pdf-window').getByRole('button', { name: 'Сохранить' });
-      await expect(saveNotes).toBeEnabled();
-      await boris.keyboard.press('Control+z');
-      await expect(saveNotes).toBeDisabled();
-      await boris
-        .locator('.pdf-notes-layer')
-        .first()
-        .click({ position: { x: 300, y: 60 } });
-      await boris.keyboard.type('Пометка');
-      await boris.keyboard.press('Escape');
-      const noted = join(directory, 'noted.pdf');
-      await answerSaveDialog(borisApp, noted);
-      await boris.keyboard.press('Escape');
-      await expect(boris.getByText('Пометки не сохранены')).toBeVisible();
-      await boris.screenshot({ path: 'test-results/g-pdf-unsaved.png' });
-      await boris.getByRole('button', { name: 'Отмена' }).click();
-      await boris.locator('.pdf-window').getByRole('button', { name: 'Сохранить' }).click();
-      await expect
-        .poll(async () => (await stat(noted).catch(() => ({ size: 0 }))).size)
-        .toBeTruthy();
-      await expect(
-        boris.locator('.pdf-window').getByRole('button', { name: 'Сохранить' }),
-      ).toBeDisabled();
-      await boris.keyboard.press('Escape');
-      await expect(boris.locator('.pdf-window')).toBeHidden();
-    });
-
     await test.step('leaving ends the game for the players', async () => {
       await openPanel(master, 'left');
       await master.getByRole('button', { name: 'Выйти в меню' }).click();

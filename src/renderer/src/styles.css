@@ -873,30 +873,6 @@ button.danger-text {
   gap: 0.75rem;
 }
 
-.pdf-window {
-  flex-direction: column;
-  width: calc(100% - 2rem);
-  max-width: none;
-  height: calc(100vh - 2rem);
-  max-height: none;
-  overflow: hidden;
-}
-
-.pdf-window[open] {
-  display: flex;
-}
-
-.pdf-window > :last-child {
-  flex: 1;
-  min-height: 0;
-}
-
-.pdf-window > .confirm {
-  display: flex;
-  flex: none;
-  margin-bottom: 0.75rem;
-}
-
 .invitation {
   display: grid;
   gap: 0.5rem;

@@ -63,16 +63,6 @@ export function registerFilesIpc(): void {
     },
   );
   ipcMain.handle(
-    IpcChannel.SavePdf,
-    async (_event, rawData: unknown, name: unknown): Promise<boolean> => {
-      const data = z.instanceof(ArrayBuffer).parse(rawData);
-      const path = await askWhere(z.string().parse(name));
-      if (!path) return false;
-      await writeFile(path, new Uint8Array(data));
-      return true;
-    },
-  );
-  ipcMain.handle(
     IpcChannel.FetchPortrait,
     (_event, url: unknown): Promise<ArrayBuffer | undefined> =>
       fetchPortrait(z.string().parse(url)),
