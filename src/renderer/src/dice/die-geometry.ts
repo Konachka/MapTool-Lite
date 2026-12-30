@@ -2,8 +2,8 @@ import { BufferGeometry, Float32BufferAttribute, Vector2, Vector3 } from 'three'
 import { solidOf, sortAround, type Face, type Solid, type SolidKind } from './solids';
 
 const CHAMFER = 0.05;
-/** A spot inside every atlas cell that no number reaches. */
-const PLAIN_SPOT = 0.03;
+/** A spot of the first atlas cell, from its corner, that no face reaches. */
+export const PLAIN_SPOT = 0.03;
 
 export interface AtlasLayout {
   readonly columns: number;
