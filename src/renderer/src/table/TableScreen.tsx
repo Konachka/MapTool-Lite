@@ -1,6 +1,8 @@
 import {
   useCallback,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type DragEvent,
@@ -11,19 +13,23 @@ import {
   activeBattle,
   activeScene,
   CAMPAIGN_KEY,
+  UNKNOWN_PLACE,
   type Character,
   type Creature,
   type GameState,
   type Token,
 } from '@shared/game/state';
+import { formatDistance } from '@shared/distance';
 import type { Point } from '@shared/geometry';
 import { gridFromOutline } from '@shared/grid';
 import type { Settings } from '@shared/settings';
 import type { Translate } from '../App';
+import { SkinPicker } from '../dice/SkinPicker';
 import { CreatureLibrary, type CreatureLook, type Placement } from '../creatures/CreatureLibrary';
 import { CreatureWindow } from '../creatures/CreatureWindow';
 import { newCreature } from '../creatures/new-creature';
 import type { GameClient } from '../game/game-client';
+import { SettingsDialog } from '../settings/SettingsDialog';
 import { TokenImageDialog } from '../token-image/TokenImageDialog';
 import { pickFile } from '../ui';
 import type { MapView } from '../view/map-view';
@@ -54,6 +60,7 @@ import { sceneModel } from './table-model';
 import { TokenDialog } from './TokenDialog';
 import { TokenMenu } from './TokenMenu';
 import { TokensPanel } from './TokensPanel';
+import { useAttention } from './use-attention';
 import { useDice } from './use-dice';
 import { useShortcuts } from './use-shortcuts';
 
@@ -63,6 +70,7 @@ interface TableScreenProps {
   readonly client: GameClient;
   /** The latest state of the campaign was unreadable and an older one is shown. */
   readonly recovered: boolean;
+  readonly saveFailed: boolean;
   readonly onSettingsChange: (patch: Partial<Settings>) => void;
   readonly onExit: () => void;
 }
@@ -81,7 +89,7 @@ interface TableProps extends TableScreenProps {
 }
 
 type Tab = 'scenes' | 'tokens' | 'characters' | 'battle' | 'journal';
-type Dialog = 'players' | 'saves' | 'creatures';
+type Dialog = 'players' | 'saves' | 'creatures' | 'settings';
 /** What the picture chosen in the dialog is for. */
 type ImageTarget =
   | { readonly kind: 'new' }
@@ -113,6 +121,7 @@ function Table({
   settings,
   client,
   recovered,
+  saveFailed,
   state,
   user,
   onSettingsChange,
@@ -142,6 +151,7 @@ function Table({
   const [imageFailed, setImageFailed] = useState(false);
   const mapImport = useMapImport(client);
   const [diceHost, settledRolls] = useDice(client, state, view, settings.diceAnimation);
+  useAttention(state, user, settings.attention);
 
   const scene = activeScene(state);
   const model = useMemo(() => sceneModel(state, user, t), [state, user, t]);
@@ -256,11 +266,12 @@ function Table({
     }
   };
 
+  const { diceSkin: skin } = settings;
   const roll = useCallback(
     (request: RollRequest): void => {
-      client.run({ type: 'dice.roll', id: crypto.randomUUID(), ...request });
+      client.run({ type: 'dice.roll', id: crypto.randomUUID(), skin, ...request });
     },
-    [client],
+    [client, skin],
   );
   const find = (token: Token): void => {
     if (token.sceneId !== scene?.id) return;
@@ -268,6 +279,22 @@ function Table({
     view?.centerOn(token);
   };
   const ownToken = Object.values(state.tokens).find(({ ownerId }) => ownerId === user.id);
+
+  useEffect(() => {
+    view?.setEconomy(settings.economy);
+  }, [view, settings.economy]);
+
+  const actingId = battle?.turnId;
+  const acting = actingId ? state.tokens[actingId] : undefined;
+  const latestActing = useRef(acting);
+  useEffect(() => {
+    latestActing.current = acting;
+  }, [acting]);
+  useEffect(() => {
+    const token = latestActing.current;
+    // Once per turn: afterwards everybody may look wherever they like.
+    if (settings.followTurn && token && token.sceneId !== UNKNOWN_PLACE) view?.centerOn(token);
+  }, [view, settings.followTurn, actingId, battle?.round]);
 
   useShortcuts({ client, state, user, scene, selection, onDuplicate: duplicate, onTool: setTool });
 
@@ -295,7 +322,7 @@ function Table({
         <div ref={diceHost} className="dice-stage" />
         {isOutlining && <p className="stage-hint">{t('grid.outline.onMap')}</p>}
         {scene && feet !== undefined && (
-          <p className="stage-hint">{t('ruler.feet', { feet: String(Math.round(feet)) })}</p>
+          <p className="stage-hint">{formatDistance(feet, settings.distanceUnit, t)}</p>
         )}
         {tool === 'fog' && scene && (
           <FogOptions
@@ -323,6 +350,7 @@ function Table({
             state={state}
             user={user}
             battle={battle}
+            skin={skin}
             onFind={find}
           />
         )}
@@ -453,6 +481,14 @@ function Table({
               </button>
             </>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setDialog('settings');
+            }}
+          >
+            {t('settings.title')}
+          </button>
           <button type="button" onClick={onExit}>
             {t('table.back')}
           </button>
@@ -545,6 +581,7 @@ function Table({
               user={user}
               scene={scene}
               selection={selection}
+              skin={skin}
             />
           )}
           {tab === 'journal' && <JournalPanel t={t} language={language} rolls={state.rolls} />}
@@ -553,16 +590,6 @@ function Table({
 
       <EdgePanel side="bottom" label={t('dice.title')}>
         <DiceTray t={t} language={language} isMaster={isMaster} onRoll={roll} />
-        <label className="check dice-animation">
-          <input
-            type="checkbox"
-            checked={settings.diceAnimation}
-            onChange={(event) => {
-              onSettingsChange({ diceAnimation: event.target.checked });
-            }}
-          />
-          {t('dice.animation')}
-        </label>
       </EdgePanel>
 
       {openCharacter && (
@@ -673,6 +700,27 @@ function Table({
           t={t}
           client={client}
           state={state}
+          onClose={() => {
+            setDialog(undefined);
+          }}
+        />
+      )}
+      {dialog === 'settings' && (
+        <SettingsDialog
+          t={t}
+          settings={settings}
+          saveFailed={saveFailed}
+          skinPicker={
+            <SkinPicker
+              t={t}
+              value={settings.diceSkin}
+              playerColor={state.players[user.id]?.color ?? DEFAULT_FRAME_COLOR}
+              onChange={(diceSkin) => {
+                onSettingsChange({ diceSkin });
+              }}
+            />
+          }
+          onChange={onSettingsChange}
           onClose={() => {
             setDialog(undefined);
           }}

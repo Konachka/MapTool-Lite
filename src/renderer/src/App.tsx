@@ -1,10 +1,13 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { translate, type MessageKey } from '@shared/locale';
 import type { Settings } from '@shared/settings';
 import { GameClient } from './game/game-client';
+import { SkinPicker } from './dice/SkinPicker';
+import { SettingsDialog } from './settings/SettingsDialog';
 import { CampaignScreen } from './start/CampaignScreen';
 import { JoinScreen } from './start/JoinScreen';
 import { StartScreen } from './start/StartScreen';
+import { DEFAULT_FRAME_COLOR } from './table/new-token';
 import { TableScreen } from './table/TableScreen';
 
 export type Translate = (key: MessageKey, params?: Readonly<Record<string, string>>) => string;
@@ -21,8 +24,10 @@ type Screen =
 
 export function App({ version, initialSettings }: AppProps): ReactElement {
   const [settings, setSettings] = useState(initialSettings);
+  const latestSettings = useRef(initialSettings);
   const [saveFailed, setSaveFailed] = useState(false);
   const [screen, setScreen] = useState<Screen>({ name: 'start' });
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const { language } = settings;
   const t: Translate = (key, params) => translate(language, key, params);
 
@@ -30,8 +35,10 @@ export function App({ version, initialSettings }: AppProps): ReactElement {
     document.documentElement.lang = language;
   }, [language]);
 
-  const changeSettings = async (patch: Partial<Settings>): Promise<void> => {
-    const updated = { ...settings, ...patch };
+  const storeSettings = useCallback(async (patch: Partial<Settings>): Promise<void> => {
+    // Not from the last render: the window reports its full screen in the middle of other changes.
+    const updated = { ...latestSettings.current, ...patch };
+    latestSettings.current = updated;
     setSettings(updated);
     try {
       await window.maptool.saveSettings(updated);
@@ -40,6 +47,15 @@ export function App({ version, initialSettings }: AppProps): ReactElement {
       console.error('Saving settings failed', error);
       setSaveFailed(true);
     }
+  }, []);
+  useEffect(
+    () => window.maptool.onFullscreenChange((fullscreen) => void storeSettings({ fullscreen })),
+    [storeSettings],
+  );
+  const changeSettings = async ({ fullscreen, ...patch }: Partial<Settings>): Promise<void> => {
+    if (Object.keys(patch).length) await storeSettings(patch);
+    // Stored when the window reports back, so the setting never says what did not happen.
+    if (fullscreen !== undefined) await window.maptool.setFullscreen(fullscreen);
   };
   const goTo = (name: Menu) => () => {
     setScreen({ name });
@@ -58,6 +74,7 @@ export function App({ version, initialSettings }: AppProps): ReactElement {
         settings={settings}
         client={client}
         recovered={recovered}
+        saveFailed={saveFailed}
         onSettingsChange={(patch) => void changeSettings(patch)}
         onExit={() => void leave()}
       />
@@ -89,14 +106,38 @@ export function App({ version, initialSettings }: AppProps): ReactElement {
     );
   }
   return (
-    <StartScreen
-      t={t}
-      version={version}
-      language={language}
-      saveFailed={saveFailed}
-      onPlay={goTo('campaigns')}
-      onJoin={goTo('join')}
-      onLanguageChange={(next) => void changeSettings({ language: next })}
-    />
+    <>
+      <StartScreen
+        t={t}
+        version={version}
+        language={language}
+        saveFailed={saveFailed}
+        onPlay={goTo('campaigns')}
+        onJoin={goTo('join')}
+        onLanguageChange={(next) => void changeSettings({ language: next })}
+        onOpenSettings={() => {
+          setSettingsOpen(true);
+        }}
+      />
+      {settingsOpen && (
+        <SettingsDialog
+          t={t}
+          settings={settings}
+          saveFailed={saveFailed}
+          skinPicker={
+            <SkinPicker
+              t={t}
+              value={settings.diceSkin}
+              playerColor={DEFAULT_FRAME_COLOR}
+              onChange={(diceSkin) => void changeSettings({ diceSkin })}
+            />
+          }
+          onChange={(patch) => void changeSettings(patch)}
+          onClose={() => {
+            setSettingsOpen(false);
+          }}
+        />
+      )}
+    </>
   );
 }

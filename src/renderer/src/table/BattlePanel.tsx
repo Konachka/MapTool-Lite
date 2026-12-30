@@ -8,6 +8,7 @@ import {
   type Scene,
 } from '@shared/game/state';
 import { CONDITIONS, type Condition } from '@shared/rules/conditions';
+import type { DiceSkin } from '@shared/rules/dice-skin';
 import type { Translate } from '../App';
 import type { GameClient } from '../game/game-client';
 import { ConfirmButton } from '../ui';
@@ -23,6 +24,7 @@ interface BattlePanelProps {
   readonly user: User;
   readonly scene: Scene | undefined;
   readonly selection: ReadonlySet<string>;
+  readonly skin: DiceSkin | null;
 }
 
 const INITIATIVE = { min: -100, max: 200 } as const;
@@ -36,6 +38,7 @@ export function BattlePanel({
   user,
   scene,
   selection,
+  skin,
 }: BattlePanelProps): ReactElement {
   const [openId, setOpenId] = useState<string | null>(null);
   const battle = activeBattle(state);
@@ -74,6 +77,7 @@ export function BattlePanel({
               user={user}
               battle={battle}
               fighter={fighter}
+              skin={skin}
               isOpen={fighter.token.id === openId}
               onToggle={() => {
                 setOpenId(fighter.token.id === openId ? null : fighter.token.id);
@@ -118,6 +122,7 @@ interface FighterItemProps {
   readonly user: User;
   readonly battle: Battle;
   readonly fighter: Fighter;
+  readonly skin: DiceSkin | null;
   readonly isOpen: boolean;
   readonly onToggle: () => void;
 }
@@ -128,6 +133,7 @@ function FighterItem({
   user,
   battle,
   fighter,
+  skin,
   isOpen,
   onToggle,
 }: FighterItemProps): ReactElement {
@@ -175,7 +181,7 @@ function FighterItem({
           <button
             type="button"
             onClick={() => {
-              rollInitiative(t, client, token);
+              rollInitiative(t, client, token, skin);
             }}
           >
             {t('battle.roll')}

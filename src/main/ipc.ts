@@ -36,6 +36,8 @@ import {
 import { loadSettings, saveSettings } from './settings-store';
 import type { AppPaths } from './storage';
 import { registerTransferIpc } from './transfer-ipc';
+import { applyInterfaceScale } from './window';
+import { registerWindowIpc } from './window-ipc';
 
 const NameSchema = z.string().trim().min(1).max(200);
 const JoinRequestSchema = z.object({
@@ -87,8 +89,11 @@ export function registerIpc(
     version: app.getVersion(),
     settings: await loadSettings(settingsPath),
   }));
-  ipcMain.handle(IpcChannel.SaveSettings, (_event, raw: unknown): void => {
-    saveSettings(settingsPath, SettingsSchema.parse(raw));
+  ipcMain.handle(IpcChannel.SaveSettings, (event, raw: unknown): void => {
+    const settings = SettingsSchema.parse(raw);
+    // Before saving, so that a full disk does not get in the way.
+    applyInterfaceScale(event.sender, settings);
+    saveSettings(settingsPath, settings);
   });
 
   ipcMain.handle(IpcChannel.ListCampaigns, (): Promise<readonly CampaignListItem[]> =>
@@ -176,6 +181,7 @@ export function registerIpc(
   registerMapImport(importer);
   registerTransferIpc({ paths, importer, currentState: () => hosted().state() });
   registerFilesIpc();
+  registerWindowIpc();
   return { closeSession };
 }
 

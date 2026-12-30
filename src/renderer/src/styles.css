@@ -724,12 +724,6 @@ button.danger-text {
   flex: 1;
 }
 
-.dice-animation {
-  margin-top: 0.5rem;
-  font-size: 0.875rem;
-  color: var(--ink-quiet);
-}
-
 .notices {
   position: absolute;
   top: 4.5rem;

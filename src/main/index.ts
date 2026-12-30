@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, dialog } from 'electron';
 import { registerAssetScheme } from './asset-protocol';
 import { registerIpc } from './ipc';
+import { loadSettings } from './settings-store';
 import { appPaths, prepareStorage } from './storage';
 import { createMainWindow } from './window';
 
@@ -15,9 +16,13 @@ async function start(): Promise<void> {
     await app.whenReady();
     const paths = appPaths(app.getPath('userData'));
     await prepareStorage(paths, isFirstCopy);
-    const { closeSession } = registerIpc(paths, join(app.getPath('userData'), 'settings.json'));
+    const settingsPath = join(app.getPath('userData'), 'settings.json');
+    const { closeSession } = registerIpc(paths, settingsPath);
+    const openWindow = async (): Promise<void> => {
+      await createMainWindow(await loadSettings(settingsPath));
+    };
     app.on('activate', () => {
-      if (!BrowserWindow.getAllWindows().length) void createMainWindow();
+      if (!BrowserWindow.getAllWindows().length) void openWindow();
     });
     app.on('before-quit', (event) => {
       const closing = closeSession();
@@ -25,7 +30,7 @@ async function start(): Promise<void> {
       event.preventDefault();
       void quitAfter(closing);
     });
-    await createMainWindow();
+    await openWindow();
   } catch (error) {
     dialog.showErrorBox('MapTool Lite', error instanceof Error ? error.message : String(error));
     app.exit(1);

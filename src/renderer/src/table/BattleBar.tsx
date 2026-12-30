@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import type { User } from '@shared/game/apply-command';
 import type { Battle, Combatant, GameState, Token } from '@shared/game/state';
+import type { DiceSkin } from '@shared/rules/dice-skin';
 import type { Translate } from '../App';
 import type { GameClient } from '../game/game-client';
 import { TokenPicture } from './TokenPicture';
@@ -11,6 +12,7 @@ interface BattleBarProps {
   readonly state: GameState;
   readonly user: User;
   readonly battle: Battle;
+  readonly skin: DiceSkin | null;
   readonly onFind: (token: Token) => void;
 }
 
@@ -25,13 +27,19 @@ export const fightersOf = (state: GameState, battle: Battle): readonly Fighter[]
     return token ? [{ entry, token }] : [];
   });
 
-export const rollInitiative = (t: Translate, client: GameClient, token: Token): void => {
+export const rollInitiative = (
+  t: Translate,
+  client: GameClient,
+  token: Token,
+  skin: DiceSkin | null,
+): void => {
   client.run({
     type: 'battle.roll',
     id: crypto.randomUUID(),
     tokenId: token.id,
     label: t('battle.rollLabel', { name: token.name }),
     mode: 'normal',
+    skin,
   });
 };
 
@@ -42,6 +50,7 @@ export function BattleBar({
   state,
   user,
   battle,
+  skin,
   onFind,
 }: BattleBarProps): ReactElement {
   const fighters = fightersOf(state, battle);
@@ -97,7 +106,7 @@ export function BattleBar({
           type="button"
           className="primary"
           onClick={() => {
-            rollInitiative(t, client, token);
+            rollInitiative(t, client, token, skin);
           }}
         >
           {t('battle.roll')}
