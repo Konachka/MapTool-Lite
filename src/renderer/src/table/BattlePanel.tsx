@@ -37,9 +37,12 @@ export function BattlePanel({
   scene,
   selection,
 }: BattlePanelProps): ReactElement {
+  const [openId, setOpenId] = useState<string | null>(null);
   const battle = activeBattle(state);
   const isMaster = user.role === 'master';
   const present = new Set(battle?.entries.map(({ tokenId }) => tokenId));
+  // Forgotten rather than ignored, so a fighter who comes back does not return already open.
+  if (openId !== null && !present.has(openId)) setOpenId(null);
   const absent = scene ? sceneTokens(state, scene).filter(({ id }) => !present.has(id)) : [];
   const chosen = absent.filter(({ id }) => selection.has(id));
   const join = (tokens: readonly { readonly id: string }[]) => () => {
@@ -71,6 +74,10 @@ export function BattlePanel({
               user={user}
               battle={battle}
               fighter={fighter}
+              isOpen={fighter.token.id === openId}
+              onToggle={() => {
+                setOpenId(fighter.token.id === openId ? null : fighter.token.id);
+              }}
             />
           ))}
         </ul>
@@ -111,11 +118,20 @@ interface FighterItemProps {
   readonly user: User;
   readonly battle: Battle;
   readonly fighter: Fighter;
+  readonly isOpen: boolean;
+  readonly onToggle: () => void;
 }
 
-function FighterItem({ t, client, user, battle, fighter }: FighterItemProps): ReactElement {
+function FighterItem({
+  t,
+  client,
+  user,
+  battle,
+  fighter,
+  isOpen,
+  onToggle,
+}: FighterItemProps): ReactElement {
   const { entry, token } = fighter;
-  const [isOpen, setIsOpen] = useState(false);
   const [condition, setCondition] = useState<Condition>('poisoned');
   const [rounds, setRounds] = useState(USUAL_ROUNDS);
   const isMaster = user.role === 'master';
@@ -135,9 +151,7 @@ function FighterItem({ t, client, user, battle, fighter }: FighterItemProps): Re
         className="item"
         aria-expanded={isOpen}
         disabled={!mayRoll}
-        onClick={() => {
-          setIsOpen(!isOpen);
-        }}
+        onClick={onToggle}
       >
         <TokenPicture token={token} />
         <span className="item-name">{token.name || t('tokens.unnamed')}</span>
