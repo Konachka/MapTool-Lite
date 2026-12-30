@@ -9,7 +9,7 @@ import { DEFAULT_FRAME_COLOR } from './new-token';
 
 /** Dice that wait longer than this are not worth watching; only their result is shown. */
 const LONGEST_QUEUE = 2;
-const DICE_STAY_MS = 2500;
+const DICE_STAY_MS = 5000;
 const RESULT_STAYS_MS = 8000;
 
 /**

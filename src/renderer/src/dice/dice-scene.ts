@@ -162,10 +162,9 @@ export class DiceScene {
   }
 
   render(): void {
-    if (!this.#dice.length) {
-      this.#renderer.clear();
-      return;
-    }
+    // Hidden rather than cleared: a canvas cleared before its first scene is black, not transparent.
+    this.#renderer.domElement.style.visibility = this.#dice.length ? 'visible' : 'hidden';
+    if (!this.#dice.length) return;
     this.#renderer.render(this.#table.scene, this.#camera);
   }
 

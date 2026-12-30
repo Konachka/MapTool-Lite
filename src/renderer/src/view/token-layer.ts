@@ -218,10 +218,11 @@ export class TokenLayer {
     container.position.set(shown.x, shown.y);
     // Only its owner and the Master ever receive an invisible token.
     const isUnseen = token.hidden || token.conditions.includes('invisible');
-    container.alpha = isUnseen ? HIDDEN_OPACITY : 1;
+    const opacity = isUnseen ? HIDDEN_OPACITY : 1;
     picture.setSize(side);
     picture.angle = token.rotation;
-    picture.alpha = isDead ? DEAD_OPACITY : 1;
+    picture.alpha = isDead ? opacity * DEAD_OPACITY : opacity;
+    marks.alpha = opacity;
     const isLarge = onScreen >= SMALLEST_LABELLED;
     const below = side / 2 + LABEL_GAP / scale;
     icons.container.visible = this.#options.conditions && isLarge;
