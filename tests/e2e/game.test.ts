@@ -6,6 +6,7 @@ import { launch, withTemporaryDirectory } from './launch';
 import {
   answerFileDialog,
   canvasOf,
+  chooseInMenu,
   createCampaign,
   expectSteadyDiceMenu,
   drag,
@@ -214,8 +215,7 @@ test('a Game Master and two players share one table', async () => {
     });
 
     await test.step('leaving ends the game for the players', async () => {
-      await openPanel(master, 'left');
-      await master.getByRole('button', { name: 'Выйти в меню' }).click();
+      await chooseInMenu(master, 'Выйти в меню');
       await expect(anna.getByText('Мастер закончил игру')).toBeVisible();
       await expect(master.getByText('Играть Мастером')).toBeVisible();
     });
@@ -228,8 +228,7 @@ test('a Game Master and two players share one table', async () => {
       await expect(master.getByRole('button', { name: 'Гоблин' }).last()).toBeVisible();
       const archive = join(directory, 'campaign.mtlite');
       await answerSaveDialog(masterApp, archive);
-      await openPanel(master, 'left');
-      await master.getByRole('button', { name: 'Сохранения' }).click();
+      await chooseInMenu(master, 'Сохранения');
       await master.getByLabel('Например: перед битвой с драконом').fill('Перед драконом');
       await master.getByRole('button', { name: 'Запомнить' }).click();
       await master.getByRole('button', { name: 'Сохранить файл' }).click();
@@ -240,8 +239,7 @@ test('a Game Master and two players share one table', async () => {
       await master.keyboard.press('Escape');
 
       await answerFileDialog(borisApp, archive);
-      await openPanel(boris, 'left');
-      await boris.getByRole('button', { name: 'Выйти в меню' }).click();
+      await chooseInMenu(boris, 'Выйти в меню');
       await boris.getByText('Играть Мастером').click();
       await boris.getByRole('button', { name: 'Открыть файл кампании' }).click();
       await expect(boris.getByText('Проклятие тестов').first()).toBeVisible();

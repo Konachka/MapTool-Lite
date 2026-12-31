@@ -66,7 +66,14 @@ describe('what reaches a player', () => {
       ...rolled,
       players: {
         ...rolled.players,
-        boris: { id: 'boris', name: 'Борис', color: '#446688', accepted: false, online: true },
+        boris: {
+          id: 'boris',
+          name: 'Борис',
+          color: '#446688',
+          accepted: false,
+          online: true,
+          loadedSceneId: null,
+        },
       },
     };
     expect(visibleState(state, ANNA).rolls).toEqual({});

@@ -56,7 +56,7 @@ export function BattleBar({
   const fighters = fightersOf(state, battle);
   const isMaster = user.role === 'master';
   const current = fighters.find(({ token }) => token.id === battle.turnId);
-  const isMine = !isMaster && current?.token.ownerId === user.id;
+  const isMine = current !== undefined && !isMaster && current.token.ownerId === user.id;
   const unrolled = isMaster
     ? []
     : fighters.filter(({ entry, token }) => token.ownerId === user.id && entry.initiative === null);
@@ -112,6 +112,17 @@ export function BattleBar({
           {t('battle.roll')}
         </button>
       ))}
+      {isMine && (
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            client.run({ type: 'battle.finish', tokenId: current.token.id });
+          }}
+        >
+          {t('battle.finish')}
+        </button>
+      )}
       {isMaster && (
         <button
           type="button"

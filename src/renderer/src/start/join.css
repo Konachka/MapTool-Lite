@@ -1,0 +1,39 @@
+.recent-games {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.recent-games h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.recent-games ul {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent-games li {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.recent-game {
+  display: flex;
+  flex: 1;
+  gap: 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 0.625rem 0.875rem;
+  text-align: left;
+}
+
+.recent-game strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

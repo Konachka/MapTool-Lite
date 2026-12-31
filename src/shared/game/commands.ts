@@ -124,6 +124,8 @@ export const CommandSchema = z.discriminatedUnion('type', [
     initiative: BattleSchema.shape.entries.element.shape.initiative,
   }),
   z.object({ type: z.literal('battle.next') }),
+  /** Names the token, so that a second click does not end the turn of the next one. */
+  z.object({ type: z.literal('battle.finish'), tokenId: IdSchema }),
   z.object({ type: z.literal('battle.turn'), tokenId: IdSchema }),
   z.object({
     type: z.literal('battle.effect'),

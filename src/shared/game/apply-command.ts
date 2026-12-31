@@ -489,6 +489,15 @@ const handlers: { readonly [TType in CommandType]: Handler<TType> } = {
     const next = battle && nextTurn(state, battle);
     return next ? beginTurn(state, next) : 'missing';
   },
+  'battle.finish': ({ tokenId }, context) => {
+    const battle = activeBattle(context.state);
+    if (!battle || battle.turnId !== tokenId) return 'missing';
+    if (!isMaster(context) && context.state.tokens[tokenId]?.ownerId !== context.user.id) {
+      return 'forbidden';
+    }
+    const next = nextTurn(context.state, battle);
+    return next ? beginTurn(context.state, next) : 'missing';
+  },
   'battle.turn': ({ tokenId }, { state }) => {
     const battle = activeBattle(state);
     if (!battle?.entries.some((entry) => entry.tokenId === tokenId)) return 'missing';
@@ -548,6 +557,7 @@ const PLAYER_COMMANDS: readonly CommandType[] = [
   'character.portrait',
   'battle.roll',
   'battle.setInitiative',
+  'battle.finish',
   'dice.roll',
 ];
 

@@ -30,6 +30,13 @@ export async function leavePanels(page: Page): Promise<void> {
   await expect.poll(() => isOnScreen(page, 'bottom')).toBe(false);
 }
 
+/** Opens the menu of the game with Esc and chooses something in it. */
+export async function chooseInMenu(page: Page, name: string): Promise<void> {
+  await leavePanels(page);
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Меню игры' }).getByRole('button', { name }).click();
+}
+
 export async function openTab(page: Page, name: string): Promise<void> {
   const tab = page.locator('.panels-tabs').getByRole('tab', { name });
   await tab.hover();

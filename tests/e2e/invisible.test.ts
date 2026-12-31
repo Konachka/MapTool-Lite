@@ -5,6 +5,7 @@ import { launch, withTemporaryDirectory } from './launch';
 import {
   answerFileDialog,
   canvasOf,
+  chooseInMenu,
   createCampaign,
   hoverAt,
   leavePanels,
@@ -90,8 +91,7 @@ test('an invisible hero is seen by its owner and the Master only', async () => {
     await master.screenshot({ path: 'test-results/i-master.png' });
 
     await test.step('dice in the chosen skin lie on the map of everybody', async () => {
-      await openPanel(anna, 'left');
-      await anna.getByRole('button', { name: 'Настройки' }).click();
+      await chooseInMenu(anna, 'Настройки');
       await anna.getByRole('dialog').getByRole('tab', { name: 'Кубики' }).click();
       await anna.getByRole('group', { name: 'Готовые' }).getByRole('button').nth(3).click();
       await anna.screenshot({ path: 'test-results/i-skins.png' });

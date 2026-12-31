@@ -252,3 +252,22 @@ test('a file whose battle mentions missing tokens is repaired', () => {
   expect(repaired.battle[BATTLE_KEY]).toMatchObject({ turnId: null });
   expect(order(repaired)).toEqual(['goblin', 'friend']);
 });
+
+describe('a player ends their turn', () => {
+  const finish: Command = { type: 'battle.finish', tokenId: 'hero' };
+  const attempt = (state: GameState, user: typeof ANNA): string => {
+    const outcome = applyCommand(state, finish, user, testEnvironment());
+    return outcome.accepted ? 'accepted' : outcome.reason;
+  };
+
+  test('and the next one acts', () => {
+    expect(turn(play(fight(), MASTER, NEXT))).toEqual([1, 'hero']);
+    expect(turn(play(play(fight(), MASTER, NEXT), ANNA, finish))).toEqual([1, 'goblin']);
+  });
+
+  test('but neither somebody else’s nor one that is already over', () => {
+    const begun = play(fight(), MASTER, NEXT);
+    expect(attempt(begun, BORIS)).toBe('forbidden');
+    expect(attempt(play(begun, ANNA, finish), ANNA)).toBe('missing');
+  });
+});

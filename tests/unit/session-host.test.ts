@@ -331,3 +331,17 @@ test('ending the game for players leaves the Master at the table', () => {
   master.command(move('goblin'));
   expect(host.state.tokens['goblin']?.x).toBe(111);
 });
+
+test('the Master learns who has the map on the screen', () => {
+  const { host, master } = start();
+  const { client, id } = joinAsHero(host, master);
+  const loaded = (): string | null | undefined => master.state?.players[id]?.loadedSceneId;
+  expect(loaded()).toBeNull();
+  client.connection?.receive({ type: 'loaded', sceneId: 'tavern' });
+  expect(loaded()).toBe('tavern');
+  client.connection?.close();
+  expect(loaded()).toBeNull();
+  // Someone who comes back starts from nothing, whatever was on the screen before.
+  joinAsHero(host, master);
+  expect(loaded()).toBeNull();
+});

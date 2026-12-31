@@ -66,7 +66,7 @@ export const settingsRu = {
   'settings.controls.undo.keys': 'Ctrl+Z / Ctrl+Y',
   'settings.controls.undo.action': 'Отменить или вернуть действие',
   'settings.controls.escape.keys': 'Esc',
-  'settings.controls.escape.action': 'Закрыть окно или вернуться к выбору токенов',
+  'settings.controls.escape.action': 'Закрыть окно, отложить инструмент или открыть меню игры',
   'settings.controls.fullscreen.keys': 'F11',
   'settings.controls.fullscreen.action': 'На весь экран и обратно',
 } as const;
@@ -139,7 +139,7 @@ export const settingsEn = {
   'settings.controls.undo.keys': 'Ctrl+Z / Ctrl+Y',
   'settings.controls.undo.action': 'Undo or redo',
   'settings.controls.escape.keys': 'Esc',
-  'settings.controls.escape.action': 'Close a window or go back to selecting tokens',
+  'settings.controls.escape.action': 'Close a window, put a tool away or open the game menu',
   'settings.controls.fullscreen.keys': 'F11',
   'settings.controls.fullscreen.action': 'Full screen on and off',
 } as const satisfies Record<keyof typeof settingsRu, string>;

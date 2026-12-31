@@ -40,9 +40,11 @@ import { DiceTray, type RollRequest } from './DiceTray';
 import { DrawOptions, PEN_COLORS } from './DrawOptions';
 import { EdgePanel } from './EdgePanel';
 import { FogOptions } from './FogOptions';
+import { GameMenu } from './GameMenu';
 import { GameTabs, type GameTab } from './GameTabs';
 import { GridPanel } from './GridPanel';
 import { JournalPanel } from './JournalPanel';
+import { LoadingNotice } from './LoadingNotice';
 import { MapCanvas } from './MapCanvas';
 import {
   characterToken,
@@ -54,6 +56,7 @@ import {
 import { DoorNotices, FailureNotice, RollNotices } from './Notices';
 import { PlayersDialog } from './PlayersDialog';
 import { SavesDialog } from './SavesDialog';
+import { useLoadedReport } from './use-loaded-report';
 import { ScenesPanel, useMapImport } from './ScenesPanel';
 import { SheetWindow } from './SheetWindow';
 import type { FogBrush, InputContext, Pen, Tool } from './table-input';
@@ -89,7 +92,7 @@ interface TableProps extends TableScreenProps {
   readonly user: User;
 }
 
-type Dialog = 'players' | 'saves' | 'creatures' | 'settings';
+type Dialog = 'menu' | 'players' | 'saves' | 'creatures' | 'settings';
 /** What the picture chosen in the dialog is for. */
 type ImageTarget =
   | { readonly kind: 'new' }
@@ -169,6 +172,9 @@ function Table({
   const setCurtain = (closed: boolean): void => {
     client.run({ type: 'campaign.curtain', closed });
   };
+  const [loadedId, setLoadedId] = useState<string>();
+  useLoadedReport(client, state, user, loadedId);
+  const isMapLoading = !isMaster && scene !== undefined && loadedId !== scene.id;
   const isOutlining = tool === 'cell' && Boolean(scene);
 
   const openToken = (token: Token): void => {
@@ -304,7 +310,15 @@ function Table({
     if (settings.followTurn && token && token.sceneId !== UNKNOWN_PLACE) view?.centerOn(token);
   }, [view, settings.followTurn, actingId, battle?.round]);
 
-  useShortcuts({ client, state, user, scene, selection, onDuplicate: duplicate, onTool: setTool });
+  /** What Esc does: first lets go of whatever is in the way, then opens the menu of the game. */
+  const goBack = (): void => {
+    if (menu) setMenu(undefined);
+    else if (openCharacter) setSheetId(undefined);
+    else if (openCreature) setCreatureId(undefined);
+    else if (tool !== 'select') setTool('select');
+    else setDialog('menu');
+  };
+  useShortcuts({ client, state, user, scene, selection, onDuplicate: duplicate, onEscape: goBack });
 
   const dropFile = (event: DragEvent): void => {
     event.preventDefault();
@@ -325,7 +339,19 @@ function Table({
       onDrop={dropFile}
     >
       <div className="stage">
-        <MapCanvas client={client} model={model} input={input} onReady={setView} />
+        <MapCanvas
+          client={client}
+          model={model}
+          input={input}
+          onLoad={setLoadedId}
+          onReady={setView}
+        />
+        {isMapLoading && (
+          <div className="map-loading" role="status">
+            <span className="spinner" aria-hidden="true" />
+            <p>{t('loading.player')}</p>
+          </div>
+        )}
         {isCurtainClosed && !isMaster && <div className="curtain" />}
         <div ref={diceHost} className="dice-stage" />
         {isOutlining && <p className="stage-hint">{t('grid.outline.onMap')}</p>}
@@ -396,6 +422,7 @@ function Table({
           </div>
         )}
         {isMaster && <DoorNotices t={t} client={client} state={state} />}
+        {isMaster && <LoadingNotice t={t} state={state} />}
         <FailureNotice t={t} client={client} />
         {imageFailed && (
           <div className="notice-card" role="alert">
@@ -458,9 +485,9 @@ function Table({
           >
             {t('tool.redo')}
           </button>
-          <hr />
           {isMaster && (
             <>
+              <hr />
               <button
                 type="button"
                 aria-pressed={isCurtainClosed}
@@ -479,27 +506,8 @@ function Table({
               >
                 {t('players.title')}
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDialog('saves');
-                }}
-              >
-                {t('saves.title')}
-              </button>
             </>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setDialog('settings');
-            }}
-          >
-            {t('settings.title')}
-          </button>
-          <button type="button" onClick={onExit}>
-            {t('table.back')}
-          </button>
         </nav>
       </EdgePanel>
 
@@ -688,6 +696,17 @@ function Table({
             setPicture(undefined);
           }}
           onConfirm={(result) => void applyPicture(picture, result)}
+        />
+      )}
+      {dialog === 'menu' && (
+        <GameMenu
+          t={t}
+          isMaster={isMaster}
+          onClose={() => {
+            setDialog(undefined);
+          }}
+          onOpen={setDialog}
+          onExit={onExit}
         />
       )}
       {dialog === 'players' && (

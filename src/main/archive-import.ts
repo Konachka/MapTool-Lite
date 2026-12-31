@@ -297,7 +297,11 @@ function adaptState(state: GameState, images: ReadonlySet<string>): GameState {
       ...character,
       portraitId: known(character.portraitId),
     })),
-    players: mapTable(state.players, (player) => ({ ...player, online: false })),
+    players: mapTable(state.players, (player) => ({
+      ...player,
+      online: false,
+      loadedSceneId: null,
+    })),
   };
 }
 

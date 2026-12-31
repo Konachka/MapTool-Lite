@@ -20,7 +20,7 @@ const withStranger = (state: GameState, online: boolean): GameState => ({
   ...state,
   players: {
     ...state.players,
-    eva: { id: 'eva', name: 'Ева', color: '#446688', accepted: false, online },
+    eva: { id: 'eva', name: 'Ева', color: '#446688', accepted: false, online, loadedSceneId: null },
   },
 });
 

@@ -5,6 +5,7 @@ import { launch, withTemporaryDirectory } from './launch';
 import {
   answerFileDialog,
   canvasOf,
+  chooseInMenu,
   createCampaign,
   drag,
   hoverAt,
@@ -83,8 +84,7 @@ test('the Game Master measures, uses the keyboard and goes back in time', async 
     await page.keyboard.press('Control+z');
     await expect.poll(() => hoverAt(page, ...NEXT_CELL)).toBe('movable');
 
-    await openPanel(page, 'left');
-    await page.getByRole('button', { name: 'Сохранения' }).click();
+    await chooseInMenu(page, 'Сохранения');
     await page.getByLabel('Например: перед битвой с драконом').fill('До удаления');
     await page.getByRole('button', { name: 'Запомнить' }).click();
     await expect(page.getByText('До удаления')).toBeVisible();
@@ -95,8 +95,7 @@ test('the Game Master measures, uses the keyboard and goes back in time', async 
     await page.locator('.token-menu').getByRole('button', { name: 'Удалить' }).click();
     await expect(listed).toHaveCount(0);
 
-    await openPanel(page, 'left');
-    await page.getByRole('button', { name: 'Сохранения' }).click();
+    await chooseInMenu(page, 'Сохранения');
     await page
       .locator('.saves li', { hasText: 'До удаления' })
       .getByRole('button', { name: 'Вернуться' })

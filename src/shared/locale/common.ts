@@ -40,6 +40,9 @@ export const commonRu = {
   'join.hint':
     'Адрес и код показывает Мастер: «Инструменты» → «Игроки». Radmin VPN должен быть включён у обоих, и вы должны быть в одной его сети.',
   'join.connect': 'Подключиться',
+  'join.recent': 'Недавние игры',
+  'join.forget': 'Убрать из списка: {name}',
+  'join.nameFirst': 'Сначала введите своё имя.',
   'join.badAddress': 'Проверьте адрес: он выглядит как 26.12.34.56',
   'connection.connecting': 'Подключаемся…',
   'connection.waiting': 'Мастер получил запрос. Ждём, пока он вас впустит…',
@@ -98,6 +101,9 @@ export const commonEn = {
   'join.hint':
     'The Game Master finds both under “Tools” → “Players”. Radmin VPN must be on for both of you, in the same network.',
   'join.connect': 'Join',
+  'join.recent': 'Recent games',
+  'join.forget': 'Remove from the list: {name}',
+  'join.nameFirst': 'Enter your name first.',
   'join.badAddress': 'Check the address: it looks like 26.12.34.56',
   'connection.connecting': 'Connecting…',
   'connection.waiting': 'The Game Master has your request. Waiting to be let in…',

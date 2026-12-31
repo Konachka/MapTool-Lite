@@ -5,7 +5,7 @@ import { CommandSchema, REJECTIONS } from './commands';
 import { GameStateSchema, IdSchema, PointSchema } from './state';
 
 /** Grows whenever old and new versions could no longer understand each other. */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 export const DEFAULT_PORT = 47_800;
 export const MAX_PLAYERS = 8;
 
@@ -38,6 +38,8 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
       .max(100),
   }),
   z.object({ type: z.literal('pointer'), point: PointSchema }),
+  /** The map of this scene is on the player's screen; null while there is none. */
+  z.object({ type: z.literal('loaded'), sceneId: IdSchema.nullable() }),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;
 

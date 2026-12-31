@@ -83,7 +83,10 @@ const setPlayer = (value: Player): Change => ({ table: 'players', id: value.id, 
 const everyoneOffline = (state: GameState): GameState => ({
   ...state,
   players: Object.fromEntries(
-    Object.entries(state.players).map(([id, player]) => [id, { ...player, online: false }]),
+    Object.entries(state.players).map(([id, player]) => [
+      id,
+      { ...player, online: false, loadedSceneId: null },
+    ]),
   ),
 });
 
@@ -142,6 +145,7 @@ export class SessionHost {
       color: known?.color ?? this.#freeColor(),
       accepted: known?.accepted ?? false,
       online: true,
+      loadedSceneId: null,
     };
     if (!player.accepted) client.send({ type: 'waiting' });
     this.#sessions.add(session);
@@ -192,7 +196,9 @@ export class SessionHost {
       .map(({ user }) => this.#state.players[user.id])
       .filter((player) => player !== undefined);
     if (players.length) {
-      this.#commit(players.map((player) => setPlayer({ ...player, online: false })));
+      this.#commit(
+        players.map((player) => setPlayer({ ...player, online: false, loadedSceneId: null })),
+      );
     }
   }
 
@@ -221,7 +227,7 @@ export class SessionHost {
       close: () => {
         if (!this.#sessions.delete(session)) return;
         const player = this.#state.players[session.user.id];
-        if (player) this.#commit([setPlayer({ ...player, online: false })]);
+        if (player) this.#commit([setPlayer({ ...player, online: false, loadedSceneId: null })]);
       },
     };
   }
@@ -265,6 +271,11 @@ export class SessionHost {
           if (this.#isCurtainClosed && user.role !== 'master') return;
           client.send({ type: 'pointer', name: session.user.name, color, point });
         });
+      },
+      loaded: ({ sceneId }) => {
+        const player = this.#state.players[session.user.id];
+        if (!player || player.loadedSceneId === sceneId) return;
+        this.#commit([setPlayer({ ...player, loadedSceneId: sceneId })]);
       },
     };
     // The table above pairs every type with its own handler; a lookup loses that pairing.

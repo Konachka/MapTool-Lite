@@ -66,7 +66,7 @@ const withPlayers = (state: GameState): GameState => ({
   players: Object.fromEntries(
     [ANNA, BORIS].map(({ id, name }) => [
       id,
-      { id, name, color: '#446688', accepted: true, online: true },
+      { id, name, color: '#446688', accepted: true, online: true, loadedSceneId: null },
     ]),
   ),
 });

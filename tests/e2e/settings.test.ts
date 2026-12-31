@@ -5,6 +5,7 @@ import { launch, withTemporaryDirectory } from './launch';
 import {
   answerFileDialog,
   canvasOf,
+  chooseInMenu,
   createCampaign,
   leavePanels,
   openPanel,
@@ -106,8 +107,8 @@ test('settings apply at once and survive a restart', async () => {
     await expect(again.getByText('4,5 м')).toBeVisible();
     await again.mouse.up();
 
-    await openPanel(again, 'left');
-    await openSettings(again, 'Карта');
+    await chooseInMenu(again, 'Настройки');
+    await again.getByRole('dialog').getByRole('tab', { name: 'Карта' }).click();
     await expect(again.getByRole('button', { name: 'Метры' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -165,7 +166,8 @@ test('a knock calls the Game Master, a turn calls its player', async () => {
     await bar.getByRole('button', { name: 'Начать бой' }).click();
     await expect(player.getByText('Ваш ход!')).toBeVisible();
     await expect.poll(playerSignals).toEqual([1, 1]);
-    await bar.getByRole('button', { name: 'Следующий ход' }).click();
+    await player.getByRole('button', { name: 'Закончить ход' }).click();
+    await expect(bar.getByText('Раунд 2')).toBeVisible();
     await expect.poll(playerSignals).toEqual([2, 2]);
     expect(await masterSignals()).toEqual([1, 1]);
     await Promise.all([masterApp.close(), playerApp.close()]);

@@ -76,7 +76,9 @@ export function SheetWindow({
       onKeyDown={(event) => {
         // Letters typed here are not shortcuts of the table.
         event.stopPropagation();
-        if (event.key === 'Escape' && !event.defaultPrevented) onClose();
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        event.preventDefault();
+        onClose();
       }}
     >
       <header className="row sheet-window-bar">

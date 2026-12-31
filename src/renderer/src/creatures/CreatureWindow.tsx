@@ -26,7 +26,9 @@ export function CreatureWindow({
       className="sheet-window creature-window"
       aria-label={creature.name}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') onClose();
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        onClose();
       }}
     >
       <header className="row sheet-window-bar">

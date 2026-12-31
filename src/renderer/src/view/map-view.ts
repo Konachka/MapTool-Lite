@@ -36,7 +36,15 @@ export interface ViewStats extends TileStats {
   readonly center: Point;
 }
 
+export interface MapViewEvents {
+  readonly onDraw: (stats: ViewStats) => void;
+  /** The scene whose map can be looked at; undefined while there is none. */
+  readonly onLoad: (sceneId: string | undefined) => void;
+}
+
 interface Stage {
+  /** Whether everything the first view of the scene needs has arrived. */
+  isLoaded: boolean;
   readonly scene: Scene;
   readonly tiles: TileLayer;
   readonly tokens: TokenLayer;
@@ -86,7 +94,7 @@ export class MapView {
   private constructor(
     app: Application,
     private readonly host: HTMLElement,
-    private readonly onDraw: (stats: ViewStats) => void,
+    private readonly events: MapViewEvents,
   ) {
     this.#app = app;
     app.stage.addChild(
@@ -103,7 +111,7 @@ export class MapView {
     this.#resizeObserver.observe(host);
   }
 
-  static async create(host: HTMLElement, onDraw: (stats: ViewStats) => void): Promise<MapView> {
+  static async create(host: HTMLElement, events: MapViewEvents): Promise<MapView> {
     const app = new Application();
     await app.init({
       preference: 'webgl',
@@ -115,7 +123,7 @@ export class MapView {
       autoStart: false,
       sharedTicker: false,
     });
-    return new MapView(app, host, onDraw);
+    return new MapView(app, host, events);
   }
 
   destroy(): void {
@@ -141,7 +149,7 @@ export class MapView {
     this.#stage = stage;
     stage.tokens.update(tokens, scene.grid);
     stage.drawings.update(drawings);
-    if (stage.fog.update(scene.fogEnabled, fog) || isFogMoved) stage.tiles.retry();
+    if (stage.fog.update(scene.fogEnabled, fog, scene.grid.size) || isFogMoved) stage.tiles.retry();
     if (isNew) this.fit();
     this.#invalidate();
   }
@@ -247,10 +255,11 @@ export class MapView {
     this.#world.addChild(tiles.container);
     const drawings = new DrawingLayer();
     this.#overWorld.addChild(drawings.container, fog.container, tokens.container);
-    return { scene, tiles, tokens, fog, drawings };
+    return { isLoaded: false, scene, tiles, tokens, fog, drawings };
   }
 
   #clearStage(): void {
+    if (this.#stage) this.events.onLoad(undefined);
     this.#stage?.tiles.destroy();
     this.#stage?.fog.destroy();
     this.#stage?.drawings.destroy();
@@ -304,8 +313,16 @@ export class MapView {
     this.#watchers.forEach((listener) => {
       listener();
     });
-    if (this.#stage) this.onDraw({ ...this.#stage.tiles.stats, scale, center });
+    if (this.#stage) this.#report(this.#stage);
     if (isGliding || isPointing) this.#invalidate();
+  }
+
+  #report(stage: Stage): void {
+    const { stats } = stage.tiles;
+    this.events.onDraw({ ...stats, ...this.#camera });
+    if (stage.isLoaded || stats.pending) return;
+    stage.isLoaded = true;
+    this.events.onLoad(stage.scene.id);
   }
 
   #drawGrid(map: Size, grid: Grid): void {

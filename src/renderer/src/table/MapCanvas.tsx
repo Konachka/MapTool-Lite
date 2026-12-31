@@ -7,6 +7,8 @@ interface MapCanvasProps {
   readonly client: GameClient;
   readonly model: SceneModel | undefined;
   readonly input: InputContext;
+  /** Must keep its identity between renders, like `onReady`. */
+  readonly onLoad: (sceneId: string | undefined) => void;
   readonly onReady: (view: MapView | undefined) => void;
 }
 
@@ -25,7 +27,7 @@ const publish = (host: HTMLElement, stats: ViewStats): void => {
   });
 };
 
-export function MapCanvas({ client, model, input, onReady }: MapCanvasProps): ReactElement {
+export function MapCanvas({ client, model, input, onLoad, onReady }: MapCanvasProps): ReactElement {
   const hostRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<TableInput>(undefined);
   const [view, setView] = useState<MapView>();
@@ -36,8 +38,11 @@ export function MapCanvas({ client, model, input, onReady }: MapCanvasProps): Re
     let created: MapView | undefined;
     let disposed = false;
     const open = async (): Promise<void> => {
-      const next = await MapView.create(host, (stats) => {
-        publish(host, stats);
+      const next = await MapView.create(host, {
+        onDraw: (stats) => {
+          publish(host, stats);
+        },
+        onLoad,
       });
       if (disposed) {
         next.destroy();
@@ -68,7 +73,7 @@ export function MapCanvas({ client, model, input, onReady }: MapCanvasProps): Re
       setView(undefined);
       onReady(undefined);
     };
-  }, [client, onReady]);
+  }, [client, onLoad, onReady]);
 
   useEffect(() => {
     view?.show(model);

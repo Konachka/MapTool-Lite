@@ -179,6 +179,8 @@ export const PlayerSchema = z.object({
   color: HexColor,
   accepted: z.boolean(),
   online: z.boolean(),
+  /** The scene whose map is on their screen, so that the Master knows whom to wait for. */
+  loadedSceneId: IdSchema.nullable().default(null),
 });
 
 export const RollSchema = z.object({
