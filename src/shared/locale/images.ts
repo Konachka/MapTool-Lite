@@ -1,0 +1,46 @@
+/** The soft hyphens of a tab show where it may break in a low window. */
+export const imagesRu = {
+  'tab.images': 'Изоб\u00ADра\u00ADже\u00ADния',
+  'images.add': 'Добавить изображения',
+  'images.adding': 'Добавляем…',
+  'images.addHint':
+    'Или перетащите файлы сюда: PNG, JPEG, WebP до 10 МБ. Игроки увидят их, только когда вы покажете.',
+  'images.failure.unsupported': '«{name}»: это не PNG, JPEG или WebP, или файл повреждён.',
+  'images.failure.tooLarge': '«{name}»: слишком большой файл. Можно до 10 МБ и 40 мегапикселей.',
+  'images.failure.diskFull': '«{name}»: не хватает места на диске.',
+  'images.failure.unknown': '«{name}»: не удалось прочитать или сохранить файл.',
+  'images.name': 'Название',
+  'images.open': 'Открыть крупно: {name}',
+  'images.delete': 'Удалить «{name}»',
+  'images.show': 'Показать',
+  'images.showChosen': 'Показать выбранным',
+  'images.whom': 'Кому показать',
+  'images.nobody': 'Нет подключённых игроков',
+  'images.shownTo': 'Сейчас показано: {names}',
+  'images.hide': 'Убрать у всех',
+  'images.fromMaster': 'Изображение от Мастера',
+  'images.notLoaded': 'Изображение не загрузилось.',
+} as const;
+
+export const imagesEn = {
+  'tab.images': 'Im\u00ADages',
+  'images.add': 'Add images',
+  'images.adding': 'Adding…',
+  'images.addHint':
+    'Or drop files here: PNG, JPEG, WebP up to 10 MB. Players see them only when you show them.',
+  'images.failure.unsupported': '“{name}” is not a PNG, JPEG or WebP, or the file is damaged.',
+  'images.failure.tooLarge': '“{name}” is too large. The limit is 10 MB and 40 megapixels.',
+  'images.failure.diskFull': '“{name}”: there is not enough space on the disk.',
+  'images.failure.unknown': '“{name}” could not be read or saved.',
+  'images.name': 'Name',
+  'images.open': 'Open large: {name}',
+  'images.delete': 'Delete “{name}”',
+  'images.show': 'Show',
+  'images.showChosen': 'Show to the chosen',
+  'images.whom': 'Who will see it',
+  'images.nobody': 'No players are connected',
+  'images.shownTo': 'On screen now: {names}',
+  'images.hide': 'Take away from everyone',
+  'images.fromMaster': 'An image from the Game Master',
+  'images.notLoaded': 'The image did not load.',
+} as const;

@@ -5,7 +5,7 @@ import type { Translate } from '../App';
 import { NumberField } from '../table/NumberField';
 import { TokenPicture } from '../table/TokenPicture';
 import { TokenImageDialog } from '../token-image/TokenImageDialog';
-import { ConfirmButton, IMAGE_TYPES, Modal, pickFile } from '../ui';
+import { ConfirmButton, PICTURE_TYPES, Modal, pickFile } from '../ui';
 import { CreatureCard } from './CreatureCard';
 import { CreatureEditor } from './CreatureEditor';
 import { challengeValue, newCreature } from './new-creature';
@@ -89,7 +89,7 @@ export function CreatureLibrary({
     setChosenId(creature.id);
   };
   const choosePicture = (creature: Creature): void => {
-    pickFile(IMAGE_TYPES, (file) => {
+    pickFile(PICTURE_TYPES, (file) => {
       setPicture({ file, creature });
     });
   };

@@ -9,6 +9,7 @@ import type {
 } from './campaigns';
 import type { ClientMessage, ServerMessage } from './game/protocol';
 import type { Creature } from './game/state';
+import type { ImageResult } from './images';
 import type { ImportResult } from './maps';
 import type { Settings } from './settings';
 import type { UpdateStatus } from './updates';
@@ -53,6 +54,7 @@ export const IpcChannel = {
   AddRestorePoint: 'session:add-restore-point',
   OpenRestorePoint: 'session:open-restore-point',
   SaveImage: 'session:save-image',
+  SaveHandoutImage: 'session:save-handout-image',
 
   PickAndImportMap: 'maps:pick-and-import',
   ImportMapFile: 'maps:import-file',
@@ -121,6 +123,8 @@ export interface MaptoolApi {
   readonly openRestorePoint: (id: number) => Promise<void>;
   /** Stores a picture where everyone in the game can see it and returns its id. */
   readonly saveImage: (data: ArrayBuffer) => Promise<string>;
+  /** The same for a picture to be looked at in full size; only for the Master. */
+  readonly saveHandoutImage: (data: ArrayBuffer) => Promise<ImageResult>;
 
   readonly pickAndImportMap: () => Promise<ImportResult>;
   readonly importMapFile: (file: File) => Promise<ImportResult>;

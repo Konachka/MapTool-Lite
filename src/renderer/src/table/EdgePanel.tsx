@@ -1,6 +1,9 @@
-import type { PointerEvent, ReactElement, ReactNode } from 'react';
+import type { HTMLAttributes, PointerEvent, ReactElement, ReactNode } from 'react';
 
-interface EdgePanelProps {
+interface EdgePanelProps extends Pick<
+  HTMLAttributes<HTMLElement>,
+  'onDragEnter' | 'onDragLeave' | 'onDrop'
+> {
   readonly side: 'left' | 'right' | 'bottom';
   /** Shown on the small tab that marks where the panel hides. */
   readonly label: string;
@@ -34,9 +37,11 @@ export function EdgePanel({
   ownTabs = false,
   onLeave,
   children,
+  ...dragHandlers
 }: EdgePanelProps): ReactElement {
   return (
     <aside
+      {...dragHandlers}
       className="edge"
       data-side={side}
       data-pinned={pinned}

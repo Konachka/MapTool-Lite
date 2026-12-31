@@ -8,6 +8,7 @@ import type {
 } from '@shared/campaigns';
 import { DEFAULT_PORT } from '@shared/game/protocol';
 import { IdSchema } from '@shared/game/state';
+import type { ImageResult } from '@shared/images';
 import { IpcChannel, type Bootstrap } from '@shared/ipc';
 import { MAP_EXTENSIONS, type ImportResult } from '@shared/maps';
 import { SettingsSchema } from '@shared/settings';
@@ -16,7 +17,7 @@ import { registerCreatureIpc } from './creature-ipc';
 import { CreatureLibrary } from './creature-library';
 import { registerFilesIpc } from './files-ipc';
 import { loadIdentity } from './identity';
-import { saveImage } from './image-store';
+import { saveHandoutImage, saveImage } from './image-store';
 import { createMapImporter, type MapImporter } from './map-importer';
 import { readMap } from './map-library';
 import { hostAddresses, parseAddress } from './session/addresses';
@@ -167,6 +168,14 @@ export function registerIpc(
     if (!running) throw new Error('There is no game to add a picture to');
     return running.game.saveImage(new Uint8Array(ImageDataSchema.parse(raw)));
   });
+
+  ipcMain.handle(
+    IpcChannel.SaveHandoutImage,
+    async (_event, raw: unknown): Promise<ImageResult> => {
+      if (running?.role !== 'master') throw new Error('Only the Master has pictures to show');
+      return saveHandoutImage(paths.images, new Uint8Array(ImageDataSchema.parse(raw)));
+    },
+  );
 
   ipcMain.handle(IpcChannel.InvitePlayers, (): Promise<InvitationResult> => hosted().invite());
   ipcMain.handle(IpcChannel.StopInviting, (): Promise<void> => hosted().stopInviting());
