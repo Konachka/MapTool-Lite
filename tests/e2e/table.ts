@@ -1,4 +1,4 @@
-import { expect, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 
 export const answerFileDialog = (app: ElectronApplication, path: string): Promise<void> =>
   app.evaluate(({ dialog }, filePath) => {
@@ -88,6 +88,12 @@ export async function drag(
   await page.mouse.down();
   await page.mouse.move(...(await toScreen(page, ...to)), { steps: 8 });
   await page.mouse.up();
+}
+
+/** Opens the small window with conditions in the open menu of a token. */
+export async function openConditions(page: Page): Promise<Locator> {
+  await page.locator('.token-menu').getByRole('button', { name: 'Состояния' }).click();
+  return page.locator('.token-menu').getByRole('group', { name: 'Состояния' });
 }
 
 /** The open dice menu stays where it is, whatever way of rolling is chosen in it. */

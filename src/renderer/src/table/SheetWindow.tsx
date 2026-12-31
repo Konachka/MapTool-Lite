@@ -3,7 +3,6 @@ import { assetUrl } from '@shared/assets';
 import type { Character } from '@shared/game/state';
 import type { Language } from '@shared/locale';
 import type { CharacterSheet } from '@shared/rules/character';
-import { renderSheetHtml } from '@shared/sheet-print';
 import type { Translate } from '../App';
 import { CharacterSheetView } from '../sheet/CharacterSheetView';
 import { pickFile } from '../ui';
@@ -19,20 +18,6 @@ interface SheetWindowProps {
   readonly onClose: () => void;
 }
 
-type Problem = 'sheet.printFailed' | 'image.failed';
-
-const readAsDataUrl = (blob: Blob): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') resolve(reader.result);
-    };
-    reader.onerror = () => {
-      reject(new Error('The portrait could not be read', { cause: reader.error }));
-    };
-    reader.readAsDataURL(blob);
-  });
-
 /** Stands beside the map instead of covering it: people look at both during a fight. */
 export function SheetWindow({
   t,
@@ -43,29 +28,17 @@ export function SheetWindow({
   onPortrait,
   onClose,
 }: SheetWindowProps): ReactElement {
-  const [problem, setProblem] = useState<Problem>();
+  const [isRefused, setRefused] = useState(false);
   const { sheet, portraitId } = character;
   const portraitUrl = portraitId ? assetUrl({ kind: 'image', imageId: portraitId }) : undefined;
 
-  const print = async (): Promise<void> => {
-    setProblem(undefined);
-    try {
-      const portrait = portraitUrl
-        ? await readAsDataUrl(await (await fetch(portraitUrl)).blob())
-        : undefined;
-      await window.maptool.printSheet(renderSheetHtml(sheet, language, portrait), sheet.name);
-    } catch (error) {
-      console.error('Printing the sheet failed', error);
-      setProblem('sheet.printFailed');
-    }
-  };
   const changePortrait = async (file: File): Promise<void> => {
-    setProblem(undefined);
+    setRefused(false);
     try {
       onPortrait(await window.maptool.saveImage(await file.arrayBuffer()));
     } catch (error) {
       console.warn('The portrait was not accepted', error);
-      setProblem('image.failed');
+      setRefused(true);
     }
   };
 
@@ -83,14 +56,11 @@ export function SheetWindow({
     >
       <header className="row sheet-window-bar">
         <span className="grow">{sheet.name}</span>
-        <button type="button" onClick={() => void print()}>
-          {t('sheet.savePdf')}
-        </button>
         <button type="button" onClick={onClose}>
           {t('common.close')}
         </button>
       </header>
-      {problem && <p role="alert">{t(problem)}</p>}
+      {isRefused && <p role="alert">{t('image.failed')}</p>}
       <div className="sheet-window-body">
         <CharacterSheetView
           key={character.id}

@@ -46,7 +46,6 @@ export const IpcChannel = {
   CancelMapImport: 'maps:cancel-import',
   MapImportProgress: 'maps:import-progress',
 
-  PrintSheet: 'files:print-sheet',
   FetchPortrait: 'files:fetch-portrait',
 } as const;
 
@@ -101,8 +100,6 @@ export interface MaptoolApi {
   /** `listener` receives a fraction from 0 to 1. Returns the function that unsubscribes. */
   readonly onMapImportProgress: (listener: (fraction: number) => void) => () => void;
 
-  /** Asks where to write a sheet and prints it; false when the user changed their mind. */
-  readonly printSheet: (html: string, fileName: string) => Promise<boolean>;
   /** Downloads a portrait from Long Story Short; undefined when it cannot be had. */
   readonly fetchPortrait: (url: string) => Promise<ArrayBuffer | undefined>;
 }

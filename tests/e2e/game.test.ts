@@ -12,6 +12,7 @@ import {
   drag,
   hoverAt,
   leavePanels,
+  openConditions,
   openPanel,
   openTab,
   pick,
@@ -145,8 +146,17 @@ test('a Game Master and two players share one table', async () => {
 
     await test.step('token menu', async () => {
       await master.mouse.click(...(await toScreen(master, ...goblinAt)), { button: 'right' });
-      await master.locator('.token-menu').getByRole('button', { name: 'Отравлен' }).click();
+      const conditions = await openConditions(master);
+      for (const name of ['Отравлен', 'Схвачен']) {
+        await conditions.getByRole('button', { name }).click();
+        await expect(conditions.getByRole('button', { name })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+      }
       await master.screenshot({ path: 'test-results/g-token-menu.png' });
+      await master.getByRole('button', { name: 'Повернуть' }).click();
+      await expect(conditions).toBeHidden();
       await master.getByRole('button', { name: 'Свойства токена' }).click();
       await master.getByLabel('Считать хиты').check();
       await master.getByLabel('Максимум хитов').fill('7');
@@ -160,6 +170,24 @@ test('a Game Master and two players share one table', async () => {
       await master.mouse.click(...(await toScreen(master, ...goblinAt)), { button: 'right' });
       await master.getByRole('button', { name: 'Показать игрокам' }).click();
       await expect(anna.getByRole('button', { name: 'Гоблин' })).toBeVisible();
+    });
+
+    await test.step('a token off the grid stands where it is put, also in the air', async () => {
+      const choose = async (name: string): Promise<void> => {
+        await anna.mouse.click(...(await toScreen(anna, ...heroAt)), { button: 'right' });
+        await anna.locator('.token-menu').getByRole('button', { name }).click();
+      };
+      await leavePanels(anna);
+      await choose('Открепить от сетки');
+      await choose('Взлететь');
+      // Less than half a cell: a token on the grid would go back to where it was.
+      await drag(anna, heroAt, [heroAt[0] + 40, heroAt[1]]);
+      await expect.poll(() => hoverAt(master, heroAt[0] + 75, heroAt[1])).toBe('movable');
+      await anna.screenshot({ path: 'test-results/g-flying.png' });
+      await choose('Приземлиться');
+      await choose('Привязать к сетке');
+      await expect.poll(() => hoverAt(master, heroAt[0] + 60, heroAt[1])).toBe('');
+      await expect.poll(() => hoverAt(master, heroAt[0] - 40, heroAt[1])).toBe('movable');
     });
 
     await test.step('fog hides tokens from players', async () => {
@@ -198,20 +226,6 @@ test('a Game Master and two players share one table', async () => {
       await master.screenshot({ path: 'test-results/g-journal.png' });
       await openTab(boris, 'Журнал');
       await expect(boris.locator('.journal li')).toHaveCount(1);
-    });
-
-    await test.step('the sheet is printed to a PDF', async () => {
-      const printed = join(directory, 'sheet.pdf');
-      await answerSaveDialog(annaApp, printed);
-      await openTab(anna, 'Герои');
-      await anna.locator('.item-list .item').click();
-      await anna.getByRole('button', { name: 'Сохранить в PDF' }).click();
-      await expect
-        .poll(async () => (await stat(printed).catch(() => ({ size: 0 }))).size, {
-          timeout: 20_000,
-        })
-        .toBeGreaterThan(10_000);
-      await anna.keyboard.press('Escape');
     });
 
     await test.step('leaving ends the game for the players', async () => {

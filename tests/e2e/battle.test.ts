@@ -8,6 +8,7 @@ import {
   createCampaign,
   drag,
   leavePanels,
+  openConditions,
   openPanel,
   openTab,
   pick,
@@ -206,7 +207,7 @@ test('monsters from the library fight a player in turns', async () => {
     };
     await test.step('conditions are the same on the token and in the sheet', async () => {
       await player.mouse.click(...(await playerHero()), { button: 'right' });
-      await player.locator('.token-menu').getByRole('button', { name: 'Ослеплён' }).click();
+      await (await openConditions(player)).getByRole('button', { name: 'Ослеплён' }).click();
       await player.locator('.token-menu').getByRole('button', { name: 'Открыть лист' }).click();
       const sheet = player.locator('.sheet-window');
       const blinded = sheet.getByRole('button', { name: 'Ослеплён' });
@@ -215,9 +216,11 @@ test('monsters from the library fight a player in turns', async () => {
       await expect(blinded).toHaveAttribute('aria-pressed', 'false');
       await player.locator('.sheet-window-bar').getByRole('button', { name: 'Закрыть' }).click();
       await player.mouse.click(...(await playerHero()), { button: 'right' });
-      const onToken = player.locator('.token-menu').getByRole('button', { name: 'Ослеплён' });
+      const onToken = (await openConditions(player)).getByRole('button', { name: 'Ослеплён' });
       await expect(onToken).toHaveAttribute('aria-pressed', 'false');
       await player.keyboard.press('Escape');
+      await player.keyboard.press('Escape');
+      await expect(player.locator('.token-menu')).toBeHidden();
     });
 
     await test.step('lines are seen by everyone and can be erased', async () => {

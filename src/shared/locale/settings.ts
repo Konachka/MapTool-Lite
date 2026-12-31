@@ -54,7 +54,8 @@ export const settingsRu = {
   'settings.controls.add.keys': 'Shift',
   'settings.controls.add.action': 'Добавить к выделению',
   'settings.controls.free.keys': 'Alt при перетаскивании',
-  'settings.controls.free.action': 'Не привязывать токен к сетке',
+  'settings.controls.free.action':
+    'Не привязывать токен к сетке. Чтобы насовсем — «Открепить от сетки» в меню токена',
   'settings.controls.waypoint.keys': 'Пробел при перетаскивании',
   'settings.controls.waypoint.action': 'Точка поворота для токена или линейки',
   'settings.controls.menu.keys': 'Правая кнопка',
@@ -127,7 +128,8 @@ export const settingsEn = {
   'settings.controls.add.keys': 'Shift',
   'settings.controls.add.action': 'Add to the selection',
   'settings.controls.free.keys': 'Alt while dragging',
-  'settings.controls.free.action': 'Do not snap the token to the grid',
+  'settings.controls.free.action':
+    'Do not snap the token to the grid. For good: “Detach from the grid” in the token menu',
   'settings.controls.waypoint.keys': 'Space while dragging',
   'settings.controls.waypoint.action': 'A turning point for the token or the ruler',
   'settings.controls.menu.keys': 'Right button',

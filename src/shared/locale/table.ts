@@ -1,6 +1,4 @@
 export const tableRu = {
-  'sheet.savePdf': 'Сохранить в PDF',
-  'sheet.printFailed': 'Не удалось сохранить лист. Попробуйте ещё раз.',
   'panel.tools': 'Инструменты',
   'panel.game': 'Игра',
   'tab.scenes': 'Карты',
@@ -122,6 +120,10 @@ export const tableRu = {
   'token.show': 'Показать игрокам',
   'token.lock': 'Закрепить',
   'token.unlock': 'Открепить',
+  'token.leaveGrid': 'Открепить от сетки',
+  'token.toGrid': 'Привязать к сетке',
+  'token.fly': 'Взлететь',
+  'token.land': 'Приземлиться',
   'token.toFront': 'Поверх других',
   'token.toBack': 'Под другие',
   'token.duplicate': 'Копировать',
@@ -143,8 +145,6 @@ export const tableRu = {
   'characters.none': 'Персонажей пока нет.',
   'characters.place': 'На карту',
   'characters.delete': 'Удалить персонажа {name}',
-  'importNote.shieldWithUnarmoredDefense':
-    'В листе включён щит, а «Защита без доспехов» монаха со щитом не действует. Проверьте класс доспеха.',
   'importNote.textTruncated':
     'В PDF длинные тексты обрезаны, часть умений или вещей могла не попасть в лист.',
   'importNote.fieldsUnclear': 'Часть полей распознана неуверенно. Сверьте лист с исходным файлом.',
@@ -209,8 +209,6 @@ export const tableRu = {
 } as const;
 
 export const tableEn = {
-  'sheet.savePdf': 'Save as PDF',
-  'sheet.printFailed': 'Could not save the sheet. Try again.',
   'panel.tools': 'Tools',
   'panel.game': 'Game',
   'tab.scenes': 'Maps',
@@ -332,6 +330,10 @@ export const tableEn = {
   'token.show': 'Show to players',
   'token.lock': 'Lock',
   'token.unlock': 'Unlock',
+  'token.leaveGrid': 'Detach from the grid',
+  'token.toGrid': 'Attach to the grid',
+  'token.fly': 'Take off',
+  'token.land': 'Land',
   'token.toFront': 'Bring to front',
   'token.toBack': 'Send to back',
   'token.duplicate': 'Duplicate',
@@ -353,8 +355,6 @@ export const tableEn = {
   'characters.none': 'No characters yet.',
   'characters.place': 'To the map',
   'characters.delete': 'Delete the character {name}',
-  'importNote.shieldWithUnarmoredDefense':
-    'The sheet has a shield, but a monk’s Unarmored Defense does not work with one. Check the armour class.',
   'importNote.textTruncated':
     'Long texts are cut off in the PDF, so some features or items may be missing.',
   'importNote.fieldsUnclear': 'Some fields were hard to read. Compare the sheet with the file.',

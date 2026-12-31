@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
 import type { User } from '@shared/game/apply-command';
 import { activeBattle, tokenHitPoints, type GameState, type Token } from '@shared/game/state';
 import type { Point } from '@shared/geometry';
-import { CONDITIONS, type Condition } from '@shared/rules/conditions';
+import type { Condition } from '@shared/rules/conditions';
 import type { Translate } from '../App';
-import { ConditionIcon } from '../conditions/ConditionIcon';
 import type { GameClient } from '../game/game-client';
+import { ConditionsMenu } from './ConditionsMenu';
+import { movesToGrid } from './grid-moves';
 import { HitPointsEditor } from './HitPointsEditor';
 
 interface TokenMenuProps {
@@ -84,6 +85,11 @@ export function TokenMenu({
       conditions: rest.length < token.conditions.length ? rest : [...token.conditions, condition],
     });
   };
+  const toggleGrid = (): void => {
+    const moves = token.offGrid ? movesToGrid(state, user, ids) : [];
+    update({ offGrid: !token.offGrid });
+    if (moves.length) client.run({ type: 'token.move', moves });
+  };
   const run = (action: () => void) => () => {
     action();
     onClose();
@@ -115,21 +121,7 @@ export function TokenMenu({
           }}
         />
       )}
-      <div className="conditions" role="group" aria-label={t('sheet.conditions')}>
-        {CONDITIONS.map((condition) => (
-          <button
-            key={condition}
-            type="button"
-            aria-pressed={token.conditions.includes(condition)}
-            onClick={() => {
-              toggleCondition(condition);
-            }}
-          >
-            <ConditionIcon condition={condition} />
-            {t(`sheet.condition.${condition}`)}
-          </button>
-        ))}
-      </div>
+      <ConditionsMenu t={t} active={token.conditions} onToggle={toggleCondition} />
       <div className="menu-actions">
         {token.characterId && (
           <button type="button" onClick={run(onOpenSheet)}>
@@ -146,6 +138,17 @@ export function TokenMenu({
           }}
         >
           {t('token.rotate')}
+        </button>
+        <button
+          type="button"
+          onClick={run(() => {
+            update({ flying: !token.flying });
+          })}
+        >
+          {t(token.flying ? 'token.land' : 'token.fly')}
+        </button>
+        <button type="button" onClick={run(toggleGrid)}>
+          {t(token.offGrid ? 'token.toGrid' : 'token.leaveGrid')}
         </button>
         {isMaster && (
           <>

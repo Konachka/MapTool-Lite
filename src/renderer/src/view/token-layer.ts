@@ -6,6 +6,7 @@ import type { HitPoints } from '@shared/rules/character';
 import { SIZE_CELLS, type Condition } from '@shared/rules/conditions';
 import type { Settings } from '@shared/settings';
 import { ConditionRow, IconTextures } from './condition-row';
+import { FLIGHT, FlightTextures } from './flight-texture';
 import { createTokenTexture, lookKey } from './token-texture';
 
 export interface TokenModel {
@@ -27,6 +28,8 @@ export const DEFAULT_TOKEN_OPTIONS: TokenOptions = { names: 'always', conditions
 
 interface TokenView {
   readonly container: Container;
+  /** Wings and shadow; lies below all tokens, so that it never covers a neighbour. */
+  readonly flight: Sprite;
   readonly picture: Sprite;
   readonly marks: Graphics;
   readonly icons: ConditionRow;
@@ -60,10 +63,13 @@ const BAR = { width: 0.8, height: 5, inset: 0.08 } as const;
 
 /** All tokens of the scene. Coordinates are those of the world, which the parent scales. */
 export class TokenLayer {
-  readonly container = new Container({ sortableChildren: true });
+  readonly #flights = new Container<Sprite>({ sortableChildren: true });
+  readonly #tokens = new Container({ sortableChildren: true });
+  readonly container = new Container({ children: [this.#flights, this.#tokens] });
   readonly #views = new Map<string, TokenView>();
   readonly #textures = new Map<string, Promise<Texture>>();
   readonly #iconTextures = new IconTextures();
+  readonly #flightTextures = new FlightTextures();
   #selected: ReadonlySet<string> = new Set();
   #hovered: string | undefined;
   #options = DEFAULT_TOKEN_OPTIONS;
@@ -78,6 +84,7 @@ export class TokenLayer {
     this.#views.forEach((view, id) => {
       if (present.has(id)) return;
       view.container.destroy({ children: true });
+      view.flight.destroy();
       this.#views.delete(id);
     });
     models.forEach((model) => {
@@ -86,6 +93,7 @@ export class TokenLayer {
       if (view.model.token !== model.token) view.held = undefined;
       view.model = model;
       view.container.zIndex = model.token.order;
+      view.flight.zIndex = model.token.order;
       this.#dress(view);
     });
   }
@@ -116,7 +124,8 @@ export class TokenLayer {
       .toSorted((a, b) => b.model.token.order - a.model.token.order)
       .find(({ shown, model }) => {
         const radius = this.#side(model.token) / 2;
-        const [dx, dy] = [Math.abs(point.x - shown.x), Math.abs(point.y - shown.y)];
+        const middle = shown.y - this.#lift(model.token);
+        const [dx, dy] = [Math.abs(point.x - shown.x), Math.abs(point.y - middle)];
         return model.token.shape === 'circle'
           ? Math.hypot(dx, dy) <= radius
           : Math.max(dx, dy) <= radius;
@@ -148,13 +157,20 @@ export class TokenLayer {
     this.#textures.forEach((texture) => void release(texture));
     this.#textures.clear();
     this.#iconTextures.destroy();
+    this.#flightTextures.destroy();
   }
 
   #side({ size }: Token): number {
     return (this.#grid?.size ?? 0) * SIZE_CELLS[size];
   }
 
+  /** How far above its place on the ground a token is drawn. */
+  #lift(token: Token): number {
+    return token.flying ? this.#side(token) * FLIGHT.lift : 0;
+  }
+
   #create(model: TokenModel): TokenView {
+    const flight = new Sprite({ texture: Texture.EMPTY, anchor: 0.5 });
     const picture = new Sprite({ texture: Texture.EMPTY, anchor: 0.5 });
     const marks = new Graphics();
     const icons = new ConditionRow(this.#iconTextures);
@@ -170,9 +186,11 @@ export class TokenLayer {
       },
     });
     const container = new Container({ children: [picture, marks, icons.container, label] });
-    this.container.addChild(container);
+    this.#flights.addChild(flight);
+    this.#tokens.addChild(container);
     const view: TokenView = {
       container,
+      flight,
       picture,
       marks,
       icons,
@@ -210,7 +228,7 @@ export class TokenLayer {
   }
 
   #place(view: TokenView, scale: number): void {
-    const { container, picture, marks, icons, label, model, shown } = view;
+    const { container, flight, picture, marks, icons, label, model, shown } = view;
     const { token, hitPoints } = model;
     const side = this.#side(token);
     const onScreen = side * scale;
@@ -223,6 +241,16 @@ export class TokenLayer {
     picture.angle = token.rotation;
     picture.alpha = isDead ? opacity * DEAD_OPACITY : opacity;
     marks.alpha = opacity;
+    const lift = this.#lift(token);
+    picture.y = -lift;
+    marks.y = -lift;
+    flight.visible = token.flying;
+    if (token.flying) {
+      flight.texture = this.#flightTextures.get(token.shape);
+      flight.setSize(side * FLIGHT.width, side * FLIGHT.height);
+      flight.position.set(shown.x, shown.y - lift);
+      flight.alpha = picture.alpha;
+    }
     const isLarge = onScreen >= SMALLEST_LABELLED;
     const below = side / 2 + LABEL_GAP / scale;
     icons.container.visible = this.#options.conditions && isLarge;

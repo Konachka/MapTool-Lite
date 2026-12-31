@@ -733,7 +733,7 @@ button.danger-text {
   display: grid;
   gap: 0.75rem;
   width: 17rem;
-  max-height: 100vh;
+  max-height: calc(100vh - 1rem);
   padding: 0.75rem;
   overflow-y: auto;
   background: var(--panel);
