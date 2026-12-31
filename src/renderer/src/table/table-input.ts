@@ -341,7 +341,8 @@ export class TableInput {
         x: lead.x + world.x - pressed.world.x,
         y: lead.y + world.y - pressed.world.y,
       };
-      const placed = free ? hand : snapTokenCenter(scene.grid, hand, SIZE_CELLS[lead.size]);
+      const placed =
+        free || lead.offGrid ? hand : snapTokenCenter(scene.grid, hand, SIZE_CELLS[lead.size]);
       return { x: placed.x - lead.x, y: placed.y - lead.y };
     };
     const placeAll = (by: Point): readonly (Point & { readonly id: string })[] =>

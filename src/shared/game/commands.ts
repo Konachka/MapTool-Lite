@@ -32,7 +32,10 @@ export const TokenPatchSchema = TokenSchema.omit({
   x: true,
   y: true,
   creatureId: true,
-}).partial();
+})
+  // Without their defaults, or a patch that does not mention them would switch them off.
+  .extend({ offGrid: z.boolean(), flying: z.boolean() })
+  .partial();
 export type TokenPatch = Readonly<z.infer<typeof TokenPatchSchema>>;
 
 /** Everything anyone can ask the game to do. Ids of new entities are made by whoever asks. */

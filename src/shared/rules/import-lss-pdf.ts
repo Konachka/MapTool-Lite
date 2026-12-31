@@ -22,7 +22,6 @@ import {
   PROFICIENCY_LEVELS,
   SCORES,
   SheetImportError,
-  shieldNotes,
   whole,
   type ImportedSheet,
   type ImportNote,
@@ -275,7 +274,7 @@ export function importLssPdf(pages: readonly PdfPageText[]): ImportedSheet {
   }
   return {
     sheet: checked.data,
-    notes: [...shieldNotes(className, vitality.shield), ...doubts.list()],
+    notes: doubts.list(),
     portraitUrl: undefined,
   };
 }

@@ -9,6 +9,7 @@ import {
   createCampaign,
   hoverAt,
   leavePanels,
+  openConditions,
   openPanel,
   openTab,
   pick,
@@ -79,7 +80,9 @@ test('an invisible hero is seen by its owner and the Master only', async () => {
     await expect.poll(() => hoverAt(boris, x, y)).toBe('fixed');
 
     await anna.mouse.click(...(await toScreen(anna, x, y)), { button: 'right' });
-    await anna.locator('.token-menu').getByRole('button', { name: 'Невидим' }).click();
+    await (await openConditions(anna)).getByRole('button', { name: 'Невидим' }).click();
+    await anna.keyboard.press('Escape');
+    await expect(anna.locator('.token-menu')).toBeVisible();
     await anna.keyboard.press('Escape');
     await expect.poll(() => hoverAt(boris, x, y)).toBe('');
     await expect(boris.locator('.battle-order')).toContainText(HERO);

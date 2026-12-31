@@ -120,8 +120,8 @@ describe('the same character from the PDF and from JSON', () => {
     expect(deriveStats(sheet)).toEqual(deriveStats(fromJson));
   });
 
-  test('points out the shield and the cut off texts', () => {
-    expect(imported.notes).toEqual(['shieldWithUnarmoredDefense', 'textTruncated']);
+  test('points out the cut off texts', () => {
+    expect(imported.notes).toEqual(['textTruncated']);
   });
 });
 

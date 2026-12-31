@@ -92,8 +92,6 @@ const api: MaptoolApi = {
   cancelMapImport: () => ipcRenderer.invoke(IpcChannel.CancelMapImport) as Promise<void>,
   onMapImportProgress: (listener) => subscribe<number>(IpcChannel.MapImportProgress, listener),
 
-  printSheet: (html, fileName) =>
-    ipcRenderer.invoke(IpcChannel.PrintSheet, html, fileName) as Promise<boolean>,
   fetchPortrait: (url) =>
     ipcRenderer.invoke(IpcChannel.FetchPortrait, url) as Promise<ArrayBuffer | undefined>,
 };
