@@ -5,6 +5,7 @@ import { diceEn, diceRu } from './dice';
 import { diceSkinEn, diceSkinRu } from './diceSkin';
 import { settingsEn, settingsRu } from './settings';
 import { sheetEn, sheetRu } from './sheet';
+import { updatesEn, updatesRu } from './updates';
 import { tokenImageEn, tokenImageRu } from './tokenImage';
 
 export const LANGUAGES = ['ru', 'en'] as const;
@@ -26,6 +27,7 @@ const ru = {
   ...sheetRu,
   ...settingsRu,
   ...tokenImageRu,
+  ...updatesRu,
 } as const;
 
 export type MessageKey = keyof typeof ru;
@@ -39,6 +41,7 @@ const en = {
   ...sheetEn,
   ...settingsEn,
   ...tokenImageEn,
+  ...updatesEn,
 } as const satisfies Record<MessageKey, string>;
 
 const DICTIONARIES: Readonly<Record<Language, Readonly<Record<MessageKey, string>>>> = { ru, en };

@@ -1,0 +1,34 @@
+.update {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.875rem 1.25rem;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+}
+
+.update p {
+  margin: 0.25rem 0 0;
+}
+
+.update button {
+  flex: none;
+}
+
+.update-progress {
+  display: grid;
+  flex: 1;
+  gap: 0.5rem;
+}
+
+.update-progress progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.update-answer {
+  flex-basis: 100%;
+  text-align: right;
+}

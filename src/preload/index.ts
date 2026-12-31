@@ -10,6 +10,7 @@ import type {
 import type { ServerMessage } from '@shared/game/protocol';
 import { IpcChannel, type Bootstrap, type MaptoolApi } from '@shared/ipc';
 import type { ImportResult } from '@shared/maps';
+import type { UpdateStatus } from '@shared/updates';
 
 /** `ipcRenderer.on` types its arguments as `any`; the main process sends exactly one `TValue`. */
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the type at the call site
@@ -37,6 +38,12 @@ const api: MaptoolApi = {
     ipcRenderer.send(IpcChannel.FlashWindow);
   },
   openDataFolder: () => ipcRenderer.invoke(IpcChannel.OpenDataFolder) as Promise<boolean>,
+
+  getUpdateStatus: () => ipcRenderer.invoke(IpcChannel.GetUpdateStatus) as Promise<UpdateStatus>,
+  onUpdateStatus: (listener) => subscribe<UpdateStatus>(IpcChannel.UpdateStatus, listener),
+  checkForUpdate: () => ipcRenderer.invoke(IpcChannel.CheckForUpdate) as Promise<void>,
+  downloadUpdate: () => ipcRenderer.invoke(IpcChannel.DownloadUpdate) as Promise<void>,
+  installUpdate: () => ipcRenderer.invoke(IpcChannel.InstallUpdate) as Promise<void>,
 
   listCampaigns: () =>
     ipcRenderer.invoke(IpcChannel.ListCampaigns) as Promise<readonly CampaignListItem[]>,

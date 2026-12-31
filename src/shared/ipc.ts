@@ -10,6 +10,7 @@ import type {
 import type { ClientMessage, ServerMessage } from './game/protocol';
 import type { ImportResult } from './maps';
 import type { Settings } from './settings';
+import type { UpdateStatus } from './updates';
 
 export const IpcChannel = {
   GetBootstrap: 'app:get-bootstrap',
@@ -19,6 +20,12 @@ export const IpcChannel = {
   FullscreenChanged: 'window:fullscreen-changed',
   FlashWindow: 'window:flash',
   OpenDataFolder: 'app:open-data-folder',
+
+  GetUpdateStatus: 'updates:get-status',
+  UpdateStatus: 'updates:status',
+  CheckForUpdate: 'updates:check',
+  DownloadUpdate: 'updates:download',
+  InstallUpdate: 'updates:install',
 
   ListCampaigns: 'campaigns:list',
   CreateCampaign: 'campaigns:create',
@@ -68,6 +75,13 @@ export interface MaptoolApi {
   readonly flashWindow: () => void;
   /** Returns false when the system could not show the folder. */
   readonly openDataFolder: () => Promise<boolean>;
+
+  readonly getUpdateStatus: () => Promise<UpdateStatus>;
+  readonly onUpdateStatus: (listener: (status: UpdateStatus) => void) => () => void;
+  /** These report through `onUpdateStatus`; the last one closes the application. */
+  readonly checkForUpdate: () => Promise<void>;
+  readonly downloadUpdate: () => Promise<void>;
+  readonly installUpdate: () => Promise<void>;
 
   readonly listCampaigns: () => Promise<readonly CampaignListItem[]>;
   readonly createCampaign: (name: string) => Promise<string>;

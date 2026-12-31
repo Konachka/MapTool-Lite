@@ -54,7 +54,8 @@ export const commonRu = {
   'connection.unreachable':
     'Мастер не отвечает. Проверьте, что игра у него открыта, Radmin VPN включён у обоих, а брандмауэр Windows разрешает MapTool Lite.',
   'connection.wrongCode': 'Код не подошёл. Уточните его у Мастера.',
-  'connection.version': 'У вас с Мастером разные версии программы. Установите одинаковые.',
+  'connection.version':
+    'У вас с Мастером разные версии программы. Обновите ту, что старше: кнопка есть в главном меню.',
   'connection.full': 'За столом нет свободных мест: в игре уже 8 игроков.',
   'connection.removed': 'Мастер не впустил вас или убрал из игры.',
   'connection.replaced': 'Вы вошли в эту игру из другого окна.',
@@ -118,7 +119,8 @@ export const commonEn = {
   'connection.unreachable':
     'The Game Master does not answer. Check that the game is open, Radmin VPN is on for both of you, and Windows Firewall allows MapTool Lite.',
   'connection.wrongCode': 'The code is wrong. Ask the Game Master for it.',
-  'connection.version': 'You and the Game Master have different versions. Install the same one.',
+  'connection.version':
+    'You and the Game Master have different versions. Update the older one from the main menu.',
   'connection.full': 'The table is full: 8 players are already in the game.',
   'connection.removed': 'The Game Master did not let you in or removed you.',
   'connection.replaced': 'You joined this game from another window.',

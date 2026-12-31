@@ -36,6 +36,7 @@ import {
 import { loadSettings, saveSettings } from './settings-store';
 import type { AppPaths } from './storage';
 import { registerTransferIpc } from './transfer-ipc';
+import { registerUpdates } from './updates';
 import { applyInterfaceScale } from './window';
 import { registerWindowIpc } from './window-ipc';
 
@@ -182,6 +183,7 @@ export function registerIpc(
   registerTransferIpc({ paths, importer, currentState: () => hosted().state() });
   registerFilesIpc();
   registerWindowIpc();
+  registerUpdates();
   return { closeSession };
 }
 

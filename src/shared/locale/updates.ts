@@ -1,0 +1,31 @@
+export const updatesRu = {
+  'updates.check': 'Проверить обновления',
+  'updates.checking': 'Проверяем…',
+  'updates.latest': 'У вас последняя версия',
+  'updates.unsupported': 'Обновление работает только в установленной программе',
+  'updates.failed.check': 'Не удалось проверить обновления. Есть ли интернет?',
+  'updates.failed.download': 'Новая версия не скачалась. Проверьте интернет и попробуйте ещё раз.',
+  'updates.available': 'Вышла версия {version}',
+  'updates.availableHint': 'Играть вместе можно только в одинаковых версиях.',
+  'updates.download': 'Обновить',
+  'updates.downloading': 'Скачиваем версию {version}: {percent}%',
+  'updates.ready': 'Версия {version} готова',
+  'updates.readyHint': 'Программа закроется, обновится и откроется снова. Кампании останутся.',
+  'updates.install': 'Перезапустить и обновить',
+} as const;
+
+export const updatesEn = {
+  'updates.check': 'Check for updates',
+  'updates.checking': 'Checking…',
+  'updates.latest': 'You have the latest version',
+  'updates.unsupported': 'Only the installed program can update itself',
+  'updates.failed.check': 'Could not check for updates. Are you online?',
+  'updates.failed.download': 'The new version was not downloaded. Check the connection and retry.',
+  'updates.available': 'Version {version} is out',
+  'updates.availableHint': 'You can only play together in the same version.',
+  'updates.download': 'Update',
+  'updates.downloading': 'Downloading version {version}: {percent}%',
+  'updates.ready': 'Version {version} is ready',
+  'updates.readyHint': 'The program will close, update and open again. Your campaigns stay.',
+  'updates.install': 'Restart and update',
+} as const satisfies Record<keyof typeof updatesRu, string>;

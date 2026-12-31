@@ -33,6 +33,7 @@ describe('cells of an area', () => {
       area: figure({ shape: 'line', length: 30, x: 1050, angle: 90 }),
       cells: 6,
     },
+    { name: 'a line between two rows', area: figure({ shape: 'line', length: 30 }), cells: 6 },
     { name: 'a wide line', area: figure({ shape: 'line', length: 30, width: 10 }), cells: 12 },
   ])('$name covers $cells', ({ area, cells }) => {
     expect(coveredCells(area, DEFAULT_GRID)).toHaveLength(cells);

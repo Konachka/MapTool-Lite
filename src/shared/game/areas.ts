@@ -52,10 +52,13 @@ const tests: Readonly<
   },
   line: (area, grid, point) => {
     const { x: along, y: across } = toOwnAxes(area, grid, point);
+    const half = area.width / FEET_PER_CELL / 2;
     return (
       along >= -TOLERANCE &&
       along <= area.length / FEET_PER_CELL + TOLERANCE &&
-      Math.abs(across) <= area.width / FEET_PER_CELL / 2 + TOLERANCE
+      // Only one of the edges counts, or a line between two rows of cells would cover both.
+      across > TOLERANCE - half &&
+      across <= half + TOLERANCE
     );
   },
 };
