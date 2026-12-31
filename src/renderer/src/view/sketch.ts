@@ -1,5 +1,8 @@
 import { Container, Graphics, Text } from 'pixi.js';
+import type { AreaFigure } from '@shared/game/areas';
 import type { Point } from '@shared/geometry';
+import type { Grid } from '@shared/grid';
+import { drawArea } from './area-layer';
 
 /** What the user is drawing at the moment; not a part of the game. World coordinates. */
 export type Sketch =
@@ -10,6 +13,12 @@ export type Sketch =
       readonly kind: 'pen';
       readonly points: readonly Point[];
       readonly width: number;
+      readonly color: string;
+    }
+  | {
+      readonly kind: 'area';
+      readonly area: AreaFigure;
+      readonly grid: Grid;
       readonly color: string;
     }
   | { readonly kind: 'spot'; readonly at: Point; readonly radius: number };
@@ -85,6 +94,9 @@ const drawers: { readonly [TKind in Sketch['kind']]: Drawer<TKind> } = {
       graphics.lineTo(x, y);
     });
     graphics.stroke({ width: width * scale, color, cap: 'round', join: 'round' });
+  },
+  area: (graphics, { area, grid, color }, project) => {
+    drawArea(graphics, { area, grid, color, project, lineWidth: LINE_WIDTH });
   },
   spot: (graphics, { at, radius }, project, scale) => {
     const { x, y } = project(at);

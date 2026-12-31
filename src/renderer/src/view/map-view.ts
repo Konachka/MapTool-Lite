@@ -9,9 +9,10 @@ import {
   zoomAt,
   type Camera,
 } from '@shared/camera';
-import type { Drawing, FogStroke, Scene, Token } from '@shared/game/state';
+import type { Area, Drawing, FogStroke, Scene, Token } from '@shared/game/state';
 import type { Point, Size } from '@shared/geometry';
 import type { Grid } from '@shared/grid';
+import { AreaLayer } from './area-layer';
 import { DrawingLayer } from './drawing-layer';
 import { FogLayer } from './fog-layer';
 import { drawSketch, PointerMarks, type Sketch } from './sketch';
@@ -28,6 +29,7 @@ export interface SceneModel {
   readonly tokens: readonly TokenModel[];
   readonly fog: readonly FogStroke[];
   readonly drawings: readonly Drawing[];
+  readonly areas: readonly Area[];
   readonly isMaster: boolean;
 }
 
@@ -50,6 +52,7 @@ interface Stage {
   readonly tokens: TokenLayer;
   readonly fog: FogLayer;
   readonly drawings: DrawingLayer;
+  readonly areas: AreaLayer;
 }
 
 const BACKGROUND = '#18211f';
@@ -141,7 +144,7 @@ export class MapView {
       this.#invalidate();
       return;
     }
-    const { scene, tokens, fog, drawings, isMaster } = model;
+    const { scene, tokens, fog, drawings, areas, isMaster } = model;
     const previous = this.#stage;
     const isNew = previous?.scene.id !== scene.id || previous.scene.mapId !== scene.mapId;
     const stage = isNew ? this.#buildStage(scene, isMaster) : { ...previous, scene };
@@ -149,6 +152,7 @@ export class MapView {
     this.#stage = stage;
     stage.tokens.update(tokens, scene.grid);
     stage.drawings.update(drawings);
+    stage.areas.update(areas, scene.grid);
     if (stage.fog.update(scene.fogEnabled, fog, scene.grid.size) || isFogMoved) stage.tiles.retry();
     if (isNew) this.fit();
     this.#invalidate();
@@ -198,6 +202,22 @@ export class MapView {
   holdToken(id: string, point: Point | null, immediately: boolean): void {
     this.#stage?.tokens.hold(id, point, immediately);
     this.#invalidate();
+  }
+
+  /** Shows an area where a hand holds it; `null` puts it back. */
+  holdArea(id: string, point: Point | null): void {
+    this.#stage?.areas.hold(id, point);
+    this.#invalidate();
+  }
+
+  /** The area whose starting point is under the pointer. */
+  areaHandleAt(point: Point): Area | undefined {
+    return this.#stage?.areas.handleAt(point, this.#camera.scale);
+  }
+
+  /** The topmost area that covers the point. */
+  areaAt(point: Point): Area | undefined {
+    return this.#stage?.areas.at(point);
   }
 
   tokenAt(point: Point): Token | undefined {
@@ -254,8 +274,9 @@ export class MapView {
     const fog = new FogLayer(scene, isMaster);
     this.#world.addChild(tiles.container);
     const drawings = new DrawingLayer();
-    this.#overWorld.addChild(drawings.container, fog.container, tokens.container);
-    return { isLoaded: false, scene, tiles, tokens, fog, drawings };
+    const areas = new AreaLayer();
+    this.#overWorld.addChild(areas.container, drawings.container, fog.container, tokens.container);
+    return { isLoaded: false, scene, tiles, tokens, fog, drawings, areas };
   }
 
   #clearStage(): void {
@@ -263,6 +284,7 @@ export class MapView {
     this.#stage?.tiles.destroy();
     this.#stage?.fog.destroy();
     this.#stage?.drawings.destroy();
+    this.#stage?.areas.destroy();
     this.#stage?.tokens.destroy();
     this.#stage = undefined;
   }

@@ -1,13 +1,14 @@
-import { canMoveToken, type User } from '@shared/game/apply-command';
+import { canChangeArea, canMoveToken, type User } from '@shared/game/apply-command';
+import { angleTo, type AreaFigure } from '@shared/game/areas';
 import { sceneDrawings, touches } from '@shared/game/drawings';
-import { activeScene, type GameState, type Scene, type Token } from '@shared/game/state';
+import { activeScene, type Area, type GameState, type Scene, type Token } from '@shared/game/state';
 import type { Point } from '@shared/geometry';
 import { distanceInCells, snapToGrid, snapTokenCenter } from '@shared/grid';
 import { FEET_PER_CELL, SIZE_CELLS } from '@shared/rules/conditions';
 import type { GameClient } from '../game/game-client';
 import type { MapView } from '../view/map-view';
 
-export const TOOLS = ['select', 'ruler', 'pointer', 'draw', 'fog', 'cell'] as const;
+export const TOOLS = ['select', 'ruler', 'pointer', 'draw', 'area', 'fog', 'cell'] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export interface FogBrush {
@@ -22,6 +23,9 @@ export interface Pen {
   readonly erases: boolean;
 }
 
+/** The spell about to be put on the map. */
+export type AreaPen = Pick<Area, 'shape' | 'length' | 'width' | 'color'>;
+
 /** What the pointer needs to know about the rest of the screen; replaced on every render. */
 export interface InputContext {
   readonly state: GameState;
@@ -29,6 +33,7 @@ export interface InputContext {
   readonly tool: Tool;
   readonly fogBrush: FogBrush;
   readonly pen: Pen;
+  readonly areaPen: AreaPen;
   readonly selection: ReadonlySet<string>;
   /** Multiplies what one notch of the wheel does. */
   readonly zoomSpeed: number;
@@ -39,6 +44,7 @@ export interface InputContext {
   /** Distance in feet to show next to the pointer, or undefined to hide it. */
   readonly onMeasure: (feet: number | undefined) => void;
   readonly onTokenMenu: (token: Token, at: Point) => void;
+  readonly onAreaMenu: (area: Area, at: Point) => void;
   readonly onTokenOpen: (token: Token) => void;
 }
 
@@ -77,6 +83,8 @@ const ERASER_REACH = 8;
 /** If the host has not answered a drop by then, the token goes back to where it was. */
 const DROP_TIMEOUT_MS = 3000;
 
+const TURNABLE: readonly Area['shape'][] = ['cone', 'line'];
+
 const nothing = (): void => undefined;
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -84,6 +92,8 @@ const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y
 export class TableInput {
   #gesture: Gesture | undefined;
   #context: InputContext | undefined;
+  /** Where the last cone or line pointed; the next one starts from there. */
+  #angle = 0;
   readonly #abort = new AbortController();
 
   constructor(
@@ -143,6 +153,7 @@ export class TableInput {
         context.pen.erases
           ? this.#erase(context.user, scene, pressed)
           : this.#draw(context.pen.color, scene, pressed),
+      area: () => this.#placeArea(context, scene, pressed),
       fog: () => this.#paintFog(context, scene, pressed),
       cell: () => this.#outline(context, pressed),
     };
@@ -164,6 +175,14 @@ export class TableInput {
       this.view.setSketch({ kind: 'spot', at: world, radius });
       return;
     }
+    if (context.tool === 'area') {
+      const handle = this.#ownHandleAt(context, world);
+      this.host.dataset['hover'] = handle ? 'movable' : '';
+      if (handle) this.view.setSketch(undefined);
+      else
+        this.#showArea(context.areaPen, scene, this.#figureAt(context, scene, world, event.altKey));
+      return;
+    }
     const token = context.tool === 'select' ? this.view.tokenAt(world) : undefined;
     this.host.dataset['hover'] = token ? this.#hoverKind(context, token) : '';
     this.host.title = token ? context.describe(token) : '';
@@ -171,7 +190,9 @@ export class TableInput {
   };
 
   readonly #leave = (): void => {
-    if (!this.#gesture) this.view.setHovered(undefined);
+    if (this.#gesture) return;
+    this.view.setHovered(undefined);
+    if (this.#context?.tool === 'area') this.view.setSketch(undefined);
   };
 
   readonly #release = (event: PointerEvent): void => {
@@ -204,10 +225,17 @@ export class TableInput {
   readonly #menu = (event: MouseEvent): void => {
     event.preventDefault();
     const context = this.#context;
-    const token = context && this.view.tokenAt(this.view.toWorld(this.#local(event)));
-    if (!token) return;
+    if (!context) return;
+    const world = this.view.toWorld(this.#local(event));
+    const at = { x: event.clientX, y: event.clientY };
+    const token = context.tool === 'area' ? undefined : this.view.tokenAt(world);
+    if (!token) {
+      const area = this.view.areaAt(world);
+      if (area && canChangeArea(context.user, area)) context.onAreaMenu(area, at);
+      return;
+    }
     if (!context.selection.has(token.id)) context.onSelect(new Set([token.id]));
-    context.onTokenMenu(token, { x: event.clientX, y: event.clientY });
+    context.onTokenMenu(token, at);
   };
 
   #hoverKind({ state, user }: InputContext, token: Token): 'movable' | 'fixed' {
@@ -234,6 +262,8 @@ export class TableInput {
     const { selection, onSelect } = context;
     const token = this.view.tokenAt(pressed.world);
     if (!token) {
+      const area = this.#ownHandleAt(context, pressed.world);
+      if (area) return this.#carryArea(area, scene);
       if (additive || context.user.role === 'master') {
         return this.#frameSelect(context, scene, pressed, additive);
       }
@@ -477,6 +507,76 @@ export class TableInput {
     };
   }
 
+  #ownHandleAt({ user }: InputContext, world: Point): Area | undefined {
+    const area = this.view.areaHandleAt(world);
+    return area && canChangeArea(user, area) ? area : undefined;
+  }
+
+  #figureAt({ areaPen }: InputContext, { grid }: Scene, world: Point, free: boolean): AreaFigure {
+    const { shape, length, width } = areaPen;
+    const origin = free ? world : snapAreaOrigin(grid, world, areaPen);
+    return { shape, length, width, ...origin, angle: this.#angle };
+  }
+
+  #showArea({ color }: AreaPen, { grid }: Scene, area: AreaFigure): void {
+    this.view.setSketch({ kind: 'area', area, grid, color });
+  }
+
+  /** A press chooses the point; a cone or a line is then turned by moving the mouse. */
+  #placeArea(context: InputContext, scene: Scene, pressed: PressedAt): Gesture {
+    const handle = this.#ownHandleAt(context, pressed.world);
+    if (handle) return this.#carryArea(handle, scene);
+    const { areaPen } = context;
+    let figure = this.#figureAt(context, scene, pressed.world, pressed.free);
+    this.#showArea(areaPen, scene, figure);
+    return {
+      move: (screen, world, free) => {
+        if (!TURNABLE.includes(areaPen.shape)) {
+          figure = this.#figureAt(context, scene, world, free);
+        } else if (distance(screen, pressed.screen) >= DRAG_THRESHOLD) {
+          this.#angle = angleTo(figure, world);
+          figure = { ...figure, angle: this.#angle };
+        }
+        this.#showArea(areaPen, scene, figure);
+      },
+      end: () => {
+        this.view.setSketch(undefined);
+        const area = {
+          ...figure,
+          id: crypto.randomUUID(),
+          sceneId: scene.id,
+          color: areaPen.color,
+        };
+        this.client.run({ type: 'area.add', area });
+      },
+      cancel: () => {
+        this.view.setSketch(undefined);
+      },
+    };
+  }
+
+  #carryArea(area: Area, { grid }: Scene): Gesture {
+    this.view.setSketch(undefined);
+    let target: Point | undefined;
+    return {
+      move: (_screen, world, free) => {
+        target = free ? world : snapAreaOrigin(grid, world, area);
+        this.view.holdArea(area.id, target);
+      },
+      end: () => {
+        if (!target) return;
+        const { id, angle } = area;
+        this.client.run({ type: 'area.move', id, x: target.x, y: target.y, angle });
+        setTimeout(() => {
+          this.view.holdArea(id, null);
+        }, DROP_TIMEOUT_MS);
+      },
+      cancel: () => {
+        this.view.holdArea(area.id, null);
+      },
+    };
+  }
+
   #paintFog({ fogBrush }: InputContext, scene: Scene, { world: from }: PressedAt): Gesture {
     const { operation, kind, cells } = fogBrush;
     const clear = (): void => {
@@ -570,6 +670,19 @@ class Route {
     }, 0);
   }
 }
+
+/** A cube lines up with the cells; the others start at a corner, a side or the middle of one. */
+const snapAreaOrigin = (
+  grid: Scene['grid'],
+  point: Point,
+  { shape, length }: Pick<Area, 'shape' | 'length'>,
+): Point => {
+  if (shape === 'cube') return snapTokenCenter(grid, point, length / FEET_PER_CELL);
+  const step = grid.size / 2;
+  const snap = (value: number, offset: number): number =>
+    Math.round((value - offset) / step) * step + offset;
+  return { x: snap(point.x, grid.offsetX), y: snap(point.y, grid.offsetY) };
+};
 
 /** Every cell touched by the frame, whole. */
 function cellRectangle({ grid }: Scene, from: Point, to: Point): { from: Point; to: Point } {

@@ -20,6 +20,7 @@ import {
   type Token,
 } from '@shared/game/state';
 import { formatDistance } from '@shared/distance';
+import { isInArea, sceneAreas } from '@shared/game/areas';
 import type { Point } from '@shared/geometry';
 import { gridFromOutline } from '@shared/grid';
 import type { Settings } from '@shared/settings';
@@ -37,6 +38,8 @@ import { BattleBar } from './BattleBar';
 import { BattlePanel } from './BattlePanel';
 import { CharactersPanel } from './CharactersPanel';
 import { DiceTray, type RollRequest } from './DiceTray';
+import { AreaMenu } from './AreaMenu';
+import { AreaOptions } from './AreaOptions';
 import { DrawOptions, PEN_COLORS } from './DrawOptions';
 import { EdgePanel } from './EdgePanel';
 import { FogOptions } from './FogOptions';
@@ -59,7 +62,7 @@ import { SavesDialog } from './SavesDialog';
 import { useLoadedReport } from './use-loaded-report';
 import { ScenesPanel, useMapImport } from './ScenesPanel';
 import { SheetWindow } from './SheetWindow';
-import type { FogBrush, InputContext, Pen, Tool } from './table-input';
+import type { AreaPen, FogBrush, InputContext, Pen, Tool } from './table-input';
 import { sceneModel } from './table-model';
 import { TokenDialog } from './TokenDialog';
 import { TokenMenu } from './TokenMenu';
@@ -113,8 +116,8 @@ const lookOf = (target: ImageTarget): Pick<Token, 'shape' | 'frameColor'> => {
 
 const MASTER_TABS = ['scenes', 'tokens', 'characters', 'battle', 'journal'] as const;
 const PLAYER_TABS = ['characters', 'battle', 'tokens', 'journal'] as const;
-const MASTER_TOOLS = ['select', 'ruler', 'pointer', 'draw', 'fog'] as const;
-const PLAYER_TOOLS = ['select', 'ruler', 'pointer', 'draw'] as const;
+const MASTER_TOOLS = ['select', 'ruler', 'pointer', 'draw', 'area', 'fog'] as const;
+const PLAYER_TOOLS = ['select', 'ruler', 'pointer', 'draw', 'area'] as const;
 const IMAGE_TYPES = 'image/png,image/jpeg,image/webp';
 
 const nameOf = (file: File): string => file.name.slice(0, file.name.lastIndexOf('.')) || file.name;
@@ -148,6 +151,13 @@ function Table({
     cells: 3,
   });
   const [pen, setPen] = useState<Pen>({ color: PEN_COLORS.red, erases: false });
+  const [areaPen, setAreaPen] = useState<AreaPen>({
+    shape: 'circle',
+    length: 20,
+    width: 5,
+    color: state.players[user.id]?.color ?? PEN_COLORS.red,
+  });
+  const [areaMenu, setAreaMenu] = useState<{ readonly areaId: string; readonly at: Point }>();
   const [outlineCells, setOutlineCells] = useState(1);
   const [feet, setFeet] = useState<number>();
   const [picture, setPicture] = useState<{ readonly file: File; readonly target: ImageTarget }>();
@@ -163,6 +173,7 @@ function Table({
     () => new Set([...selected].filter((id) => state.tokens[id]?.sceneId === scene?.id)),
     [selected, state.tokens, scene?.id],
   );
+  const menuArea = areaMenu && state.areas[areaMenu.areaId];
   const menuToken = menu && state.tokens[menu.tokenId];
   const editedToken = editedId === undefined ? undefined : state.tokens[editedId];
   const openCharacter = sheetId === undefined ? undefined : state.characters[sheetId];
@@ -194,6 +205,7 @@ function Table({
     tool: isOutlining || tool !== 'cell' ? tool : 'select',
     fogBrush,
     pen,
+    areaPen,
     selection,
     zoomSpeed: settings.zoomSpeed,
     describe: ({ id }) =>
@@ -205,6 +217,9 @@ function Table({
     onMeasure: setFeet,
     onTokenMenu: (token, at) => {
       setMenu({ tokenId: token.id, at });
+    },
+    onAreaMenu: (area, at) => {
+      setAreaMenu({ areaId: area.id, at });
     },
     onTokenOpen: openToken,
   };
@@ -313,6 +328,7 @@ function Table({
   /** What Esc does: first lets go of whatever is in the way, then opens the menu of the game. */
   const goBack = (): void => {
     if (menu) setMenu(undefined);
+    else if (areaMenu) setAreaMenu(undefined);
     else if (openCharacter) setSheetId(undefined);
     else if (openCreature) setCreatureId(undefined);
     else if (tool !== 'select') setTool('select');
@@ -375,6 +391,16 @@ function Table({
             pen={pen}
             isMaster={isMaster}
             onPenChange={setPen}
+          />
+        )}
+        {tool === 'area' && scene && (
+          <AreaOptions
+            t={t}
+            client={client}
+            areas={sceneAreas(state, scene.id)}
+            user={user}
+            pen={areaPen}
+            onPenChange={setAreaPen}
           />
         )}
         {battle && (
@@ -620,6 +646,31 @@ function Table({
           onRoll={roll}
           onClose={() => {
             setCreatureId(undefined);
+          }}
+        />
+      )}
+      {areaMenu && menuArea && scene && (
+        <AreaMenu
+          t={t}
+          unit={settings.distanceUnit}
+          area={menuArea}
+          at={areaMenu.at}
+          onSelectInside={
+            isMaster
+              ? () => {
+                  const inside = Object.values(state.tokens).filter(
+                    (token) => token.sceneId === scene.id && isInArea(menuArea, scene.grid, token),
+                  );
+                  setSelected(new Set(inside.map(({ id }) => id)));
+                  setTool('select');
+                }
+              : undefined
+          }
+          onRemove={() => {
+            client.run({ type: 'area.remove', ids: [menuArea.id] });
+          }}
+          onClose={() => {
+            setAreaMenu(undefined);
           }}
         />
       )}
