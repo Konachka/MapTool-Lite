@@ -19,7 +19,8 @@ export const openPanel = (page: Page, side: Side): Promise<void> =>
 export const isOnScreen = (page: Page, side: Side): Promise<boolean> =>
   page.locator(`.edge[data-side="${side}"] .edge-content`).evaluate((panel) => {
     const { left, right, top } = panel.getBoundingClientRect();
-    return right > 0 && left < window.innerWidth && top < window.innerHeight;
+    // A zoomed window is wider by its own account than the part of a pixel the panel stops at.
+    return right > 0 && left < window.innerWidth - 1 && top < window.innerHeight - 1;
   });
 
 /** Moves to the map and waits, because a closing panel still covers part of it for a moment. */

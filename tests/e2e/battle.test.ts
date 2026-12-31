@@ -132,8 +132,15 @@ test('monsters from the library fight a player in turns', async () => {
     const hero = master.locator('.battle-list > li', { hasText: 'Артьйом' });
     await hero.getByRole('button').first().click();
     await hero.getByLabel('Инициатива').fill('50');
-    await hero.getByLabel('Ходов').fill('1');
-    await hero.getByRole('button', { name: 'Наложить' }).click();
+    const turns = hero.getByLabel('Ходов');
+    const apply = hero.getByRole('button', { name: 'Наложить' });
+    await expect(turns).toHaveValue('0');
+    await expect(apply).toBeDisabled();
+    await turns.fill('1');
+    await apply.click();
+    await expect(hero.locator('.item')).toContainText('Отравлен');
+    await expect(turns).toHaveValue('0');
+    await expect(apply).toBeDisabled();
     await master.screenshot({ path: 'test-results/b-panel.png' });
     await master.getByRole('tabpanel').getByRole('button', { name: 'Начать бой' }).click();
     await expect(player.getByText('Ваш ход!')).toBeVisible();
@@ -149,7 +156,47 @@ test('monsters from the library fight a player in turns', async () => {
     await card.getByRole('button', { name: 'Гоблин: Скимитар', exact: true }).click();
     await master.waitForTimeout(500);
     await master.screenshot({ path: 'test-results/b-card.png' });
+    await test.step('the way of rolling stays chosen while the card is open', async () => {
+      const newest = async (): Promise<string> => {
+        await openTab(master, 'Журнал');
+        return (await master.locator('.journal li').first().textContent()) ?? '';
+      };
+      const attack = card.getByRole('button', { name: 'Гоблин: Скимитар', exact: true });
+      const disadvantage = card.getByRole('button', { name: 'помеха' });
+      expect(await newest()).not.toContain('помеха');
+      await disadvantage.click();
+      for (let count = 0; count < 2; count += 1) {
+        await attack.click();
+        await expect.poll(newest).toContain('помеха');
+      }
+      await attack.click({ modifiers: ['Shift'] });
+      await expect.poll(newest).toContain('преимущество');
+      await expect(disadvantage).toHaveAttribute('aria-pressed', 'true');
+      await card.getByRole('button', { name: /рубящий/ }).click();
+      await expect.poll(newest).not.toMatch(/преимущество|помеха/);
+      await leavePanels(master);
+      await master.screenshot({ path: 'test-results/b-card-mode.png' });
+    });
     await card.getByRole('button', { name: 'Закрыть' }).click();
+
+    await test.step('damage and healing stand in line', async () => {
+      await canvasOf(master).click({ position: await middleOf(master), button: 'right' });
+      const menu = master.locator('.token-menu');
+      await expect(menu).toBeVisible();
+      await master.screenshot({ path: 'test-results/b-menu.png' });
+      const parts = await menu
+        .locator('.looks-hit-points > :is(button, input)')
+        .evaluateAll((elements) =>
+          elements.map((element) => {
+            const { top, width, height } = element.getBoundingClientRect();
+            return { top, width, height };
+          }),
+        );
+      const [damage, amount, heal] = parts;
+      expect(damage).toEqual(heal);
+      expect(amount).toMatchObject({ top: damage?.top, height: damage?.height });
+      await master.keyboard.press('Escape');
+    });
 
     await leavePanels(master);
     const playerHero = async (): Promise<[number, number]> => {
@@ -221,6 +268,27 @@ test('monsters from the library fight a player in turns', async () => {
     await master.getByRole('button', { name: 'Закончить бой' }).click();
     await master.getByRole('alertdialog').getByRole('button', { name: 'Закончить бой' }).click();
     await expect(player.locator('.battle-bar')).toBeHidden();
+
+    await test.step('deleting a hero asks shortly and moves nothing', async () => {
+      await openTab(master, 'Герои');
+      const row = master.locator('.character');
+      const before = await row.boundingBox();
+      const trash = row.getByRole('button', { name: 'Удалить персонажа' });
+      const question = master.getByRole('alertdialog');
+      await trash.click();
+      await expect(question).toContainText('Уверены?');
+      await expect(question.getByRole('button', { name: 'Нет' })).toBeFocused();
+      expect(await row.boundingBox()).toEqual(before);
+      await master.screenshot({ path: 'test-results/b-delete-hero.png' });
+      await master.keyboard.press('Escape');
+      await expect(question).toBeHidden();
+      await trash.click();
+      await question.getByRole('button', { name: 'Нет' }).click();
+      await expect(row).toHaveCount(1);
+      await trash.click();
+      await question.getByRole('button', { name: 'Да' }).click();
+      await expect(row).toHaveCount(0);
+    });
     expect(problems).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import type { Creature } from '@shared/game/state';
 import type { Language } from '@shared/locale';
 import { formatBonus } from '@shared/format-bonus';
 import { ABILITIES, abilityModifier } from '@shared/rules/abilities';
+import { ROLL_MODES, type RollMode } from '@shared/rules/dice';
 import type { Translate } from '../App';
 import { checkFormula, rollModeFor } from '../sheet/sheet-actions';
 import type { RollRequest } from '../table/DiceTray';
@@ -19,11 +20,12 @@ interface CreatureCardProps {
 
 /** Everything the Master needs to play a monster; numbers are buttons that roll. */
 export function CreatureCard({ t, language, creature, onRoll }: CreatureCardProps): ReactElement {
+  const [selectedMode, setSelectedMode] = useState<RollMode>('normal');
   const [hidden, setHidden] = useState(false);
   const check =
     (label: string, bonus: number) =>
     (event: MouseEvent): void => {
-      const mode = rollModeFor('normal', event);
+      const mode = rollModeFor(selectedMode, event);
       onRoll?.({ formula: checkFormula(bonus, language), label, mode, hidden });
     };
   const facts = [
@@ -54,6 +56,22 @@ export function CreatureCard({ t, language, creature, onRoll }: CreatureCardProp
           </div>
         ))}
       </dl>
+      {onRoll && (
+        <div className="switch" role="group" aria-label={t('dice.mode')}>
+          {ROLL_MODES.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={selectedMode === option}
+              onClick={() => {
+                setSelectedMode(option);
+              }}
+            >
+              {t(`rollMode.${option}`)}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="creature-abilities">
         {ABILITIES.map((ability) => {
           const bonus = abilityModifier(creature.abilities[ability]);

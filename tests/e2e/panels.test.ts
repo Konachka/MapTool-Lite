@@ -10,6 +10,7 @@ import {
   expectSteadyDiceMenu,
   isOnScreen,
   leavePanels,
+  openPanel,
   openTab,
 } from './table';
 
@@ -55,6 +56,73 @@ const misplacedTabs = (page: Page): Promise<readonly string[]> =>
       })
       .map((tab) => tab.textContent);
   });
+
+/** Part of the height left to the tabs that they take, and how much they differ in height. */
+const spreadOfTabs = (
+  page: Page,
+): Promise<{ readonly share: number; readonly unevenness: number }> =>
+  page.evaluate(() => {
+    const boxes = [...document.querySelectorAll('.panels-tabs [role="tab"]')].map((tab) =>
+      tab.getBoundingClientRect(),
+    );
+    const top = Math.min(...boxes.map((box) => box.top));
+    const bottom = Math.max(...boxes.map((box) => box.bottom));
+    const heights = boxes.map(({ height }) => height);
+    const bar = document.querySelector('.battle-bar')?.getBoundingClientRect().bottom ?? 0;
+    return {
+      share: (bottom - top) / (innerHeight - bar),
+      unevenness: Math.max(...heights) - Math.min(...heights),
+    };
+  });
+
+/** Which of the elements lie under the tabs, at least in part. */
+const coveredByTabs = (page: Page, selectors: readonly string[]): Promise<readonly string[]> =>
+  page.evaluate((wanted) => {
+    const tabs = document.querySelector('.panels-tabs')?.getBoundingClientRect();
+    return wanted.filter((selector) => {
+      const box = document.querySelector(selector)?.getBoundingClientRect();
+      if (!tabs || !box) return true;
+      const isBeside = box.right <= tabs.left || box.left >= tabs.right;
+      return !isBeside && box.bottom > tabs.top && box.top < tabs.bottom;
+    });
+  }, selectors);
+
+const DICE_TAB = '.edge[data-side="bottom"] .edge-tab';
+
+const SIZES = [
+  { width: 1440, height: 900, zoom: 1 },
+  { width: 1440, height: 900, zoom: 1.5 },
+  { width: 1024, height: 768, zoom: 1 },
+  { width: 1024, height: 768, zoom: 1.5 },
+  { width: 960, height: 600, zoom: 1 },
+  { width: 960, height: 600, zoom: 1.5 },
+  // The smallest window with the title bar taken off its height.
+  { width: 944, height: 561, zoom: 1.5 },
+] as const;
+
+async function expectTabsToFit(app: ElectronApplication, page: Page, name: string): Promise<void> {
+  for (const size of SIZES) {
+    const file = `${name}-${String(size.width)}x${String(size.height)}-${String(size.zoom)}`;
+    await resize(app, size);
+    await expect
+      .poll(() => page.evaluate(() => innerWidth))
+      .toBe(Math.round(size.width / size.zoom));
+    await tabOf(page, 'Бой').hover();
+    await expect.poll(() => isOnScreen(page, 'right')).toBe(true);
+    await page.waitForTimeout(250);
+    await photograph(app, `test-results/p-open-${file}.png`);
+    expect(await misplacedTabs(page)).toEqual([]);
+    expect(await coveredByTabs(page, [DICE_TAB])).toEqual([]);
+    await page.mouse.move(150, 250);
+    await expect.poll(() => isOnScreen(page, 'right')).toBe(false);
+    await photograph(app, `test-results/p-closed-${file}.png`);
+    expect(await misplacedTabs(page)).toEqual([]);
+    expect(await coveredByTabs(page, [DICE_TAB, '.notices'])).toEqual([]);
+    const { share, unevenness } = await spreadOfTabs(page);
+    expect(share).toBeGreaterThan(0.85);
+    expect(unevenness).toBeLessThan(1);
+  }
+}
 
 test('every tab of the game opens from the edge of the window', async () => {
   await withTemporaryDirectory(async (directory) => {
@@ -131,6 +199,14 @@ test('every tab of the game opens from the edge of the window', async () => {
       await leavePanels(page);
     });
 
+    await test.step('tabs share the height of the window', async () => {
+      await openPanel(page, 'left');
+      await page.getByRole('button', { name: 'Скрыть карту' }).click();
+      await expect(page.locator('.notice-card')).toBeVisible();
+      await leavePanels(page);
+      await expectTabsToFit(app, page, 'calm');
+    });
+
     await test.step('tabs fit beside a long order of turns', async () => {
       await openTab(page, 'Токены');
       for (let count = 0; count < FIGHTERS; count += 1)
@@ -138,28 +214,7 @@ test('every tab of the game opens from the edge of the window', async () => {
       await openTab(page, 'Бой');
       await page.getByRole('button', { name: 'Добавить всех с карты' }).click();
       await expect(page.locator('.battle-order li')).toHaveCount(FIGHTERS);
-      // The smallest window, with and without the title bar taken off its height.
-      const sizes = [
-        { width: 960, height: 600, zoom: 1 },
-        { width: 960, height: 600, zoom: 1.5 },
-        { width: 944, height: 561, zoom: 1.5 },
-      ];
-      for (const size of sizes) {
-        const name = `${String(size.width)}x${String(size.height)}-${String(size.zoom)}`;
-        await resize(app, size);
-        await expect
-          .poll(() => page.evaluate(() => innerWidth))
-          .toBe(Math.round(size.width / size.zoom));
-        await tabOf(page, 'Бой').hover();
-        await expect.poll(() => isOnScreen(page, 'right')).toBe(true);
-        await page.waitForTimeout(250);
-        await photograph(app, `test-results/p-open-${name}.png`);
-        expect(await misplacedTabs(page)).toEqual([]);
-        await page.mouse.move(150, 250);
-        await expect.poll(() => isOnScreen(page, 'right')).toBe(false);
-        await photograph(app, `test-results/p-closed-${name}.png`);
-        expect(await misplacedTabs(page)).toEqual([]);
-      }
+      await expectTabsToFit(app, page, 'battle');
     });
 
     await test.step('the dice menu does not move', async () => {

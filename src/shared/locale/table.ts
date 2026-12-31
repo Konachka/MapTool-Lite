@@ -115,7 +115,7 @@ export const tableRu = {
   'token.maxHitPoints': 'Максимум хитов',
   'token.notes': 'Заметки Мастера (игроки их не видят)',
   'token.damage': 'Урон',
-  'token.heal': 'Лечить',
+  'token.heal': 'Лечение',
   'token.amount': 'Сколько',
   'token.rotate': 'Повернуть',
   'token.hide': 'Скрыть от игроков',
@@ -143,7 +143,6 @@ export const tableRu = {
   'characters.none': 'Персонажей пока нет.',
   'characters.place': 'На карту',
   'characters.delete': 'Удалить персонажа {name}',
-  'characters.deleteQuestion': 'Удалить персонажа {name}? Токен на карте останется.',
   'importNote.shieldWithUnarmoredDefense':
     'В листе включён щит, а «Защита без доспехов» монаха со щитом не действует. Проверьте класс доспеха.',
   'importNote.textTruncated':
@@ -354,7 +353,6 @@ export const tableEn = {
   'characters.none': 'No characters yet.',
   'characters.place': 'To the map',
   'characters.delete': 'Delete the character {name}',
-  'characters.deleteQuestion': 'Delete the character {name}? The token stays on the map.',
   'importNote.shieldWithUnarmoredDefense':
     'The sheet has a shield, but a monk’s Unarmored Defense does not work with one. Check the armour class.',
   'importNote.textTruncated':

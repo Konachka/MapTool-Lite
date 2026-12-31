@@ -6,6 +6,9 @@ export const commonRu = {
   'common.close': 'Закрыть',
   'common.delete': 'Удалить',
   'common.done': 'Готово',
+  'common.sure': 'Уверены?',
+  'common.yes': 'Да',
+  'common.no': 'Нет',
   'common.loading': 'Загружаем…',
 
   'start.create.title': 'Играть Мастером',
@@ -66,6 +69,9 @@ export const commonEn = {
   'common.close': 'Close',
   'common.delete': 'Delete',
   'common.done': 'Done',
+  'common.sure': 'Are you sure?',
+  'common.yes': 'Yes',
+  'common.no': 'No',
   'common.loading': 'Loading…',
 
   'start.create.title': 'Play as Game Master',
