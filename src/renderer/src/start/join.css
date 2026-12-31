@@ -37,3 +37,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.join-form label {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 1rem;
+  align-items: center;
+}

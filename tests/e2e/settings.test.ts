@@ -107,6 +107,8 @@ test('settings apply at once and survive a restart', async () => {
     await expect(again.getByText('4,5 м')).toBeVisible();
     await again.mouse.up();
 
+    // The first Esc puts the ruler away, the next one opens the menu.
+    await again.keyboard.press('Escape');
     await chooseInMenu(again, 'Настройки');
     await again.getByRole('dialog').getByRole('tab', { name: 'Карта' }).click();
     await expect(again.getByRole('button', { name: 'Метры' })).toHaveAttribute(

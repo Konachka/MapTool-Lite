@@ -86,6 +86,43 @@ export function JoinScreen({
         </button>
         <h1>{t('join.title')}</h1>
       </div>
+      {Boolean(settings.recentGames.length) && (
+        <section className="recent-games">
+          <h2>{t('join.recent')}</h2>
+          <ul>
+            {settings.recentGames.map((game) => (
+              <li key={game.address}>
+                <button
+                  type="button"
+                  className="recent-game"
+                  disabled={!hasName}
+                  onClick={() => {
+                    setAddress(game.address);
+                    setCode(game.code);
+                    void join(game);
+                  }}
+                >
+                  <strong>{game.title}</strong>
+                  <span className="hint">{game.address}</span>
+                </button>
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label={t('join.forget', { name: game.title })}
+                  title={t('join.forget', { name: game.title })}
+                  onClick={() => {
+                    const recentGames = settings.recentGames.filter((other) => other !== game);
+                    onRemember({ recentGames });
+                  }}
+                >
+                  <TrashIcon />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!hasName && <p className="hint">{t('join.nameFirst')}</p>}
+        </section>
+      )}
       <form
         className="join-form"
         onSubmit={(event) => {
@@ -130,43 +167,6 @@ export function JoinScreen({
           {t('join.connect')}
         </button>
       </form>
-      {Boolean(settings.recentGames.length) && (
-        <section className="recent-games">
-          <h2>{t('join.recent')}</h2>
-          <ul>
-            {settings.recentGames.map((game) => (
-              <li key={game.address}>
-                <button
-                  type="button"
-                  className="recent-game"
-                  disabled={!hasName}
-                  onClick={() => {
-                    setAddress(game.address);
-                    setCode(game.code);
-                    void join(game);
-                  }}
-                >
-                  <strong>{game.title}</strong>
-                  <span className="hint">{game.address}</span>
-                </button>
-                <button
-                  type="button"
-                  className="quiet"
-                  aria-label={t('join.forget', { name: game.title })}
-                  title={t('join.forget', { name: game.title })}
-                  onClick={() => {
-                    const recentGames = settings.recentGames.filter((other) => other !== game);
-                    onRemember({ recentGames });
-                  }}
-                >
-                  <TrashIcon />
-                </button>
-              </li>
-            ))}
-          </ul>
-          {!hasName && <p className="hint">{t('join.nameFirst')}</p>}
-        </section>
-      )}
       {badAddress && <p role="alert">{t('join.badAddress')}</p>}
       {attempt && (
         <JoinStatus
