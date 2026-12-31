@@ -8,6 +8,7 @@ import type {
   TransferResult,
 } from '@shared/campaigns';
 import type { ServerMessage } from '@shared/game/protocol';
+import type { ImageResult } from '@shared/images';
 import { IpcChannel, type Bootstrap, type MaptoolApi } from '@shared/ipc';
 import type { ImportResult } from '@shared/maps';
 
@@ -63,6 +64,8 @@ const api: MaptoolApi = {
   addRestorePoint: (name) => ipcRenderer.invoke(IpcChannel.AddRestorePoint, name) as Promise<void>,
   openRestorePoint: (id) => ipcRenderer.invoke(IpcChannel.OpenRestorePoint, id) as Promise<void>,
   saveImage: (data) => ipcRenderer.invoke(IpcChannel.SaveImage, data) as Promise<string>,
+  saveHandoutImage: (data) =>
+    ipcRenderer.invoke(IpcChannel.SaveHandoutImage, data) as Promise<ImageResult>,
 
   pickAndImportMap: () => ipcRenderer.invoke(IpcChannel.PickAndImportMap) as Promise<ImportResult>,
   importMapFile: (file) =>

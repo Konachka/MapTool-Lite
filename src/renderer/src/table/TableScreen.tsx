@@ -31,7 +31,7 @@ import { newCreature } from '../creatures/new-creature';
 import type { GameClient } from '../game/game-client';
 import { SettingsDialog } from '../settings/SettingsDialog';
 import { TokenImageDialog } from '../token-image/TokenImageDialog';
-import { pickFile } from '../ui';
+import { nameOfFile, pickFile, PICTURE_TYPES } from '../ui';
 import type { MapView } from '../view/map-view';
 import { BattleBar } from './BattleBar';
 import { BattlePanel } from './BattlePanel';
@@ -43,6 +43,8 @@ import { FogOptions } from './FogOptions';
 import { GameMenu } from './GameMenu';
 import { GameTabs, type GameTab } from './GameTabs';
 import { GridPanel } from './GridPanel';
+import { HandoutWindow } from './HandoutWindow';
+import { ImagesPanel } from './ImagesPanel';
 import { JournalPanel } from './JournalPanel';
 import { LoadingNotice } from './LoadingNotice';
 import { MapCanvas } from './MapCanvas';
@@ -66,6 +68,7 @@ import { TokenMenu } from './TokenMenu';
 import { TokensPanel } from './TokensPanel';
 import { useAttention } from './use-attention';
 import { useDice } from './use-dice';
+import { useHandoutImport } from './use-handout-import';
 import { useShortcuts } from './use-shortcuts';
 
 interface TableScreenProps {
@@ -111,13 +114,10 @@ const lookOf = (target: ImageTarget): Pick<Token, 'shape' | 'frameColor'> => {
     : { shape: 'circle', frameColor: DEFAULT_FRAME_COLOR };
 };
 
-const MASTER_TABS = ['scenes', 'tokens', 'characters', 'battle', 'journal'] as const;
+const MASTER_TABS = ['scenes', 'tokens', 'characters', 'battle', 'images', 'journal'] as const;
 const PLAYER_TABS = ['characters', 'battle', 'tokens', 'journal'] as const;
 const MASTER_TOOLS = ['select', 'ruler', 'pointer', 'draw', 'fog'] as const;
 const PLAYER_TOOLS = ['select', 'ruler', 'pointer', 'draw'] as const;
-const IMAGE_TYPES = 'image/png,image/jpeg,image/webp';
-
-const nameOf = (file: File): string => file.name.slice(0, file.name.lastIndexOf('.')) || file.name;
 
 function Table({
   t,
@@ -153,6 +153,10 @@ function Table({
   const [picture, setPicture] = useState<{ readonly file: File; readonly target: ImageTarget }>();
   const [imageFailed, setImageFailed] = useState(false);
   const mapImport = useMapImport(client);
+  const handoutImport = useHandoutImport(client);
+  const [viewedId, setViewedId] = useState<string>();
+  /** Which showing of a picture this player has closed. */
+  const [closedShowing, setClosedShowing] = useState<string>();
   const [diceHost, settledRolls] = useDice(client, state, view, settings.diceAnimation);
   useAttention(state, user, settings.attention);
 
@@ -167,6 +171,11 @@ function Table({
   const editedToken = editedId === undefined ? undefined : state.tokens[editedId];
   const openCharacter = sheetId === undefined ? undefined : state.characters[sheetId];
   const openCreature = creatureId === undefined ? undefined : state.creatures[creatureId];
+  const viewedHandout = viewedId === undefined ? undefined : state.handouts[viewedId];
+  const shownHandout = Object.values(state.handouts).find(({ shownTo }) =>
+    shownTo.includes(user.id),
+  );
+  const showing = shownHandout && `${shownHandout.id}:${String(shownHandout.shownAt)}`;
   const battle = activeBattle(state);
   const isCurtainClosed = state.campaign[CAMPAIGN_KEY]?.curtain === true;
   const setCurtain = (closed: boolean): void => {
@@ -249,7 +258,7 @@ function Table({
     setDialog('creatures');
   };
   const choosePicture = (target: ImageTarget): void => {
-    pickFile(IMAGE_TYPES, (file) => {
+    pickFile(PICTURE_TYPES, (file) => {
       setPicture({ file, target });
     });
   };
@@ -268,7 +277,9 @@ function Table({
       } else if (target.kind === 'creature') {
         target.apply({ imageId, shape, frameColor });
       } else if (scene) {
-        addTokens([newToken(scene, center(), { name: nameOf(file), imageId, shape, frameColor })]);
+        addTokens([
+          newToken(scene, center(), { name: nameOfFile(file), imageId, shape, frameColor }),
+        ]);
       }
     } catch (error) {
       console.error('The token picture was not stored', error);
@@ -517,6 +528,8 @@ function Table({
         tab={tab}
         onTabChange={setTab}
         pinnedTab={waitsForMap || mapImport.state.status !== 'idle' ? 'scenes' : undefined}
+        dropTab={isMaster ? 'images' : undefined}
+        onDropFiles={(files) => void handoutImport.add(files)}
       >
         <div className="panel">
           {tab === 'scenes' && isMaster && (
@@ -585,6 +598,15 @@ function Table({
               scene={scene}
               selection={selection}
               skin={skin}
+            />
+          )}
+          {tab === 'images' && isMaster && (
+            <ImagesPanel
+              t={t}
+              client={client}
+              state={state}
+              handoutImport={handoutImport}
+              onOpen={setViewedId}
             />
           )}
           {tab === 'journal' && <JournalPanel t={t} language={language} rolls={state.rolls} />}
@@ -746,6 +768,27 @@ function Table({
           language={language}
           onClose={() => {
             setDialog(undefined);
+          }}
+        />
+      )}
+      {viewedHandout && (
+        <HandoutWindow
+          t={t}
+          handout={viewedHandout}
+          onClose={() => {
+            setViewedId(undefined);
+          }}
+        />
+      )}
+      {/* The last one here: of several open windows the last takes the keys, and this one can come
+          while another is open. */}
+      {shownHandout && showing !== closedShowing && (
+        <HandoutWindow
+          key={showing}
+          t={t}
+          handout={shownHandout}
+          onClose={() => {
+            setClosedShowing(showing);
           }}
         />
       )}

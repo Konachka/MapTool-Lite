@@ -168,16 +168,27 @@ export function TrashIcon(): ReactElement {
   );
 }
 
-/** Opens the system's file picker and hands over what was chosen. */
-export function pickFile(accept: string, onPick: (file: File) => void): void {
+export const PICTURE_TYPES = 'image/png,image/jpeg,image/webp';
+
+const MAX_NAME = 200;
+
+export const nameOfFile = ({ name }: File): string =>
+  (name.slice(0, name.lastIndexOf('.')) || name).slice(0, MAX_NAME);
+
+function openPicker(
+  accept: string,
+  multiple: boolean,
+  onPick: (files: readonly File[]) => void,
+): void {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = accept;
+  input.multiple = multiple;
   input.hidden = true;
   input.addEventListener('change', () => {
-    const file = input.files?.item(0);
+    const files = [...(input.files ?? [])];
     input.remove();
-    if (file) onPick(file);
+    if (files.length) onPick(files);
   });
   input.addEventListener('cancel', () => {
     input.remove();
@@ -185,4 +196,15 @@ export function pickFile(accept: string, onPick: (file: File) => void): void {
   // Outside the page the browser may discard the field while the user is still choosing.
   document.body.append(input);
   input.click();
+}
+
+/** Opens the system's file picker and hands over what was chosen. */
+export function pickFile(accept: string, onPick: (file: File) => void): void {
+  openPicker(accept, false, ([file]) => {
+    if (file) onPick(file);
+  });
+}
+
+export function pickFiles(accept: string, onPick: (files: readonly File[]) => void): void {
+  openPicker(accept, true, onPick);
 }

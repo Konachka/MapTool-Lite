@@ -13,6 +13,12 @@
   overflow-y: auto;
 }
 
+/* Files can be let go here. */
+.panels-content[data-drop='true'] {
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
+}
+
 .edge[data-side='right'][data-own-tabs='true'] {
   --edge-tab: 2.625rem;
 }
@@ -34,15 +40,15 @@
   top: 7rem;
 }
 
-/* The letters follow the height of the tabs: in a low window the longest word has to fit. */
+/* The letters follow the height of the tabs, so that the longest word fits; in the lowest windows it
+   breaks at its soft hyphens instead. */
 .panels-tabs button {
   display: grid;
   place-items: center;
   width: 100%;
   padding: 0;
   writing-mode: vertical-rl;
-  white-space: nowrap;
-  font-size: clamp(0.6875rem, 4.5cqh, 1.125rem);
+  font-size: clamp(0.6875rem, 2.25cqh, 1.0625rem);
   line-height: 1;
   background: var(--panel);
   border-right: 0;

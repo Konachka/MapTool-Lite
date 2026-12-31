@@ -87,7 +87,7 @@ export const battleRu = {
 } as const;
 
 export const battleEn = {
-  'tab.battle': 'Battle',
+  'tab.battle': 'Bat\u00ADtle',
   'battle.round': 'Round {round}',
   'battle.gathering': 'Initiative',
   'battle.order': 'Turn order',

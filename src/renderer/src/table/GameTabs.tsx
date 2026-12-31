@@ -2,6 +2,8 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
+  type DragEvent,
   type KeyboardEvent,
   type PointerEvent,
   type ReactElement,
@@ -11,7 +13,7 @@ import type { Translate } from '../App';
 import { EdgePanel } from './EdgePanel';
 import './panels.css';
 
-export type GameTab = 'scenes' | 'tokens' | 'characters' | 'battle' | 'journal';
+export type GameTab = 'scenes' | 'tokens' | 'characters' | 'battle' | 'images' | 'journal';
 
 interface GameTabsProps {
   readonly t: Translate;
@@ -21,6 +23,9 @@ interface GameTabsProps {
   readonly onTabChange: (tab: GameTab) => void;
   /** Keeps the panel open; other tabs show only while the mouse is on the panel. */
   readonly pinnedTab: GameTab | undefined;
+  /** Takes files dropped on it; dragging one over its label opens it. */
+  readonly dropTab: GameTab | undefined;
+  readonly onDropFiles: (files: readonly File[]) => void;
   readonly children: ReactNode;
 }
 
@@ -29,6 +34,10 @@ const DWELL_MS = 120;
 
 const EDITED_FIELD =
   ':is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):focus';
+
+const SOFT_HYPHEN = '\u00AD';
+
+const hasFiles = ({ dataTransfer }: DragEvent): boolean => dataTransfer.types.includes('Files');
 
 /** Where a key leads from the tab at `index`. */
 const TARGETS: Readonly<Record<string, (index: number, count: number) => number>> = {
@@ -45,12 +54,16 @@ export function GameTabs({
   tab,
   onTabChange,
   pinnedTab,
+  dropTab,
+  onDropFiles,
   children,
 }: GameTabsProps): ReactElement {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const dwell = useRef<number>(undefined);
+  /** The browser does not notice the mouse over the panel while something is being dragged. */
+  const [drag, setDrag] = useState<'over' | 'dropped'>();
   const cancelDwell = (): void => {
     window.clearTimeout(dwell.current);
   };
@@ -59,6 +72,18 @@ export function GameTabs({
   useEffect(() => {
     if (pinnedTab) onTabChange(pinnedTab);
   }, [pinnedTab, onTabChange]);
+
+  useEffect(() => {
+    if (!drag) return undefined;
+    // The mouse is heard again only after the drag, and from then on hovering keeps the panel open.
+    const release = (): void => {
+      setDrag(undefined);
+    };
+    document.addEventListener('pointermove', release);
+    return () => {
+      document.removeEventListener('pointermove', release);
+    };
+  }, [drag]);
 
   // Switching removes the field, and what was typed into it would be lost.
   const isEditing = (): boolean => Boolean(content.current?.querySelector(EDITED_FIELD));
@@ -73,6 +98,17 @@ export function GameTabs({
     };
     if (cameFromPanel) dwell.current = window.setTimeout(show, DWELL_MS);
     else show();
+  };
+
+  const openForDrop = (event: DragEvent, option: GameTab): void => {
+    if (option !== dropTab || !hasFiles(event)) return;
+    // Leaving a field is what saves it.
+    if (isEditing() && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    onTabChange(option);
+    setDrag('over');
+  };
+  const returnToPinned = (): void => {
+    if (pinnedTab && !isEditing()) onTabChange(pinnedTab);
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -90,10 +126,25 @@ export function GameTabs({
     <EdgePanel
       side="right"
       label={t('panel.game')}
-      pinned={pinnedTab !== undefined}
+      pinned={pinnedTab !== undefined || drag !== undefined}
       ownTabs
-      onLeave={() => {
-        if (pinnedTab && !isEditing()) onTabChange(pinnedTab);
+      onLeave={returnToPinned}
+      onDragEnter={(event) => {
+        openForDrop(event, tab);
+      }}
+      onDragLeave={({ currentTarget, relatedTarget }) => {
+        if (!drag || (relatedTarget instanceof Node && currentTarget.contains(relatedTarget)))
+          return;
+        setDrag(undefined);
+        returnToPinned();
+      }}
+      onDrop={(event) => {
+        if (tab !== dropTab) return;
+        event.preventDefault();
+        // The table takes a file for a map.
+        event.stopPropagation();
+        setDrag('dropped');
+        onDropFiles([...event.dataTransfer.files]);
       }}
     >
       <div
@@ -110,11 +161,16 @@ export function GameTabs({
             id={`${id}-${option}`}
             type="button"
             role="tab"
+            // Without the soft hyphens, which some screen readers read out.
+            aria-label={t(`tab.${option}`).replaceAll(SOFT_HYPHEN, '')}
             aria-selected={tab === option}
             aria-controls={`${id}-panel`}
             tabIndex={tab === option ? 0 : -1}
             onPointerEnter={(event) => {
               hover(event, option);
+            }}
+            onDragEnter={(event) => {
+              openForDrop(event, option);
             }}
             onPointerLeave={cancelDwell}
             onClick={() => {
@@ -130,6 +186,7 @@ export function GameTabs({
         ref={content}
         id={`${id}-panel`}
         className="panels-content"
+        data-drop={drag === 'over'}
         role="tabpanel"
         aria-labelledby={`${id}-${tab}`}
       >
