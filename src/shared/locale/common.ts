@@ -15,6 +15,8 @@ export const commonRu = {
   'start.create.hint': 'Создать кампанию или продолжить сохранённую',
   'start.join.title': 'Подключиться',
   'start.join.hint': 'Вы игрок: войти по адресу и коду Мастера',
+  'start.creatures.title': 'Библиотека существ',
+  'start.creatures.hint': 'Ваши монстры и другие существа, общие для всех кампаний',
   'settings.language': 'Язык',
   'settings.saveFailed': 'Не удалось сохранить настройку. Она вернётся при следующем запуске.',
 
@@ -78,6 +80,8 @@ export const commonEn = {
   'start.create.hint': 'Create a campaign or continue a saved one',
   'start.join.title': 'Join a game',
   'start.join.hint': "You are a player: connect with the Game Master's address and code",
+  'start.creatures.title': 'Creature library',
+  'start.creatures.hint': 'Your monsters and other creatures, shared by all campaigns',
   'settings.language': 'Language',
   'settings.saveFailed': 'Could not save the setting. It will revert at the next launch.',
 

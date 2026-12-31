@@ -10,6 +10,7 @@ interface StartScreenProps {
   readonly saveFailed: boolean;
   readonly onPlay: () => void;
   readonly onJoin: () => void;
+  readonly onOpenCreatures: () => void;
   readonly onLanguageChange: (language: Language) => void;
   readonly onOpenSettings: () => void;
 }
@@ -21,12 +22,14 @@ export function StartScreen({
   saveFailed,
   onPlay,
   onJoin,
+  onOpenCreatures,
   onLanguageChange,
   onOpenSettings,
 }: StartScreenProps): ReactElement {
   const actions = [
     { name: 'create', onClick: onPlay },
     { name: 'join', onClick: onJoin },
+    { name: 'creatures', onClick: onOpenCreatures },
   ] as const;
   return (
     <main className="start">
