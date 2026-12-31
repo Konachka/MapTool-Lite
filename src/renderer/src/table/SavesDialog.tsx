@@ -24,7 +24,10 @@ export function SavesDialog({ t, language, onClose }: SavesDialogProps): ReactEl
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the state is set after a request
     void reload();
     return window.maptool.onTransferProgress((fraction) => {
-      setExporting({ status: 'running', fraction });
+      // The last report may come after the answer, which must stay.
+      setExporting((current) =>
+        current?.status === 'running' ? { ...current, fraction } : current,
+      );
     });
   }, []);
 

@@ -742,17 +742,6 @@ button.danger-text {
   box-shadow: 0 8px 32px rgb(0 0 0 / 50%);
 }
 
-.conditions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.conditions button {
-  padding: 0.125rem 0.375rem;
-  font-size: 0.8125rem;
-}
-
 .menu-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
