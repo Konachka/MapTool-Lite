@@ -24,6 +24,7 @@
     "dist:win": "npm run build && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "sharp": "^0.35.6",
     "ws": "^8.23.4",
     "yauzl": "^3.4.0",
