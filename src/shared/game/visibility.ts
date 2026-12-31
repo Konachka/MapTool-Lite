@@ -1,4 +1,5 @@
 import type { User } from './apply-command';
+import { coveredCells, sceneAreas } from './areas';
 import { sceneDrawings } from './drawings';
 import { isRevealed, sceneFog } from './fog';
 import {
@@ -81,6 +82,16 @@ export function visibleState(state: GameState, user: User): GameState {
       )
     : [];
 
+  // One set off in the dark must not give away that somebody is there.
+  const areas = scene
+    ? sceneAreas(state, scene.id).filter(
+        (area) =>
+          !scene.fogEnabled ||
+          area.authorId === user.id ||
+          coveredCells(area, scene.grid).some((center) => isRevealed(fog, center)),
+      )
+    : [];
+
   return {
     campaign:
       campaign && isCurtainClosed
@@ -90,6 +101,13 @@ export function visibleState(state: GameState, user: User): GameState {
     tokens: seen,
     fog: Object.fromEntries(fog.map((stroke) => [stroke.id, stroke])),
     drawings: Object.fromEntries(drawings.map((drawing) => [drawing.id, drawing])),
+    areas: Object.fromEntries(areas.map((area) => [area.id, area])),
+    handouts: Object.fromEntries(
+      Object.values(state.handouts)
+        .filter(({ shownTo }) => shownTo.includes(user.id))
+        // Neither the title nor who else is looking is meant for the players.
+        .map((handout) => [handout.id, { ...handout, name: '', shownTo: [user.id] }]),
+    ),
     characters: keepWhere(state.characters, ({ ownerId }) => ownerId === user.id),
     creatures: {},
     battle: battle ? { [BATTLE_KEY]: visibleBattle(battle, seen) } : {},

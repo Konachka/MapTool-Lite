@@ -38,6 +38,8 @@ export const newToken = (id: string, fields: Partial<Token> = {}): NewToken => (
   conditions: [],
   hidden: false,
   locked: false,
+  offGrid: false,
+  flying: false,
   notes: 'секрет',
   ...fields,
 });

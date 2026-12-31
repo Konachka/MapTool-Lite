@@ -22,6 +22,8 @@ export const newToken = (scene: Scene, at: Point, fields: Partial<Token> = {}): 
     conditions: [],
     hidden: false,
     locked: false,
+    offGrid: false,
+    flying: false,
     notes: '',
     name: '',
     ...fields,

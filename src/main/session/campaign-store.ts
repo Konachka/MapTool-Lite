@@ -6,10 +6,10 @@ import { repairState } from '@shared/game/repair-state';
 import { CAMPAIGN_KEY, GameStateSchema, type GameState } from '@shared/game/state';
 
 /**
- * 2 added the library of creatures and the battle, 3 the drawings and the curtain. The defaults of
- * the new fields are all the migration they need.
+ * 2 added the library of creatures and the battle, 3 the drawings and the curtain, 4 the
+ * areas of spells and the pictures to show. The defaults of the new fields are all the migration they need.
  */
-export const CAMPAIGN_FORMAT = 3;
+export const CAMPAIGN_FORMAT = 4;
 
 export class CampaignStoreError extends Error {
   override readonly name = 'CampaignStoreError';

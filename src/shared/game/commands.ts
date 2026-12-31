@@ -5,11 +5,13 @@ import { CONDITIONS } from '../rules/conditions';
 import { DiceSkinSchema } from '../rules/dice-skin';
 import { ROLL_MODES } from '../rules/dice';
 import {
+  AreaSchema,
   BattleSchema,
   CharacterSchema,
   CreatureSchema,
   DrawingSchema,
   FogShapeSchema,
+  HandoutSchema,
   IdSchema,
   MOST_ROUNDS,
   PointSchema,
@@ -84,6 +86,28 @@ export const CommandSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('drawing.erase'), ids: Ids }),
   z.object({ type: z.literal('drawing.clear'), sceneId: IdSchema }),
+
+  z.object({
+    type: z.literal('area.add'),
+    area: AreaSchema.omit({ authorId: true, order: true }),
+  }),
+  AreaSchema.pick({ id: true, x: true, y: true, angle: true }).extend({
+    type: z.literal('area.move'),
+  }),
+  z.object({ type: z.literal('area.remove'), ids: Ids }),
+
+  z.object({
+    type: z.literal('handout.add'),
+    handout: HandoutSchema.pick({ id: true, name: true, imageId: true }),
+  }),
+  z.object({ type: z.literal('handout.rename'), id: IdSchema, name: Name.min(1) }),
+  z.object({ type: z.literal('handout.delete'), id: IdSchema }),
+  /** Takes the picture off the screens of everyone who is not named. */
+  z.object({
+    type: z.literal('handout.show'),
+    id: IdSchema,
+    to: HandoutSchema.shape.shownTo,
+  }),
 
   z.object({ type: z.literal('character.create'), character: CharacterSchema }),
   z.object({

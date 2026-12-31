@@ -1,7 +1,7 @@
 import type { GameState } from '@shared/game/state';
 
 export const ARCHIVE_FORMAT = 'mtlite';
-export const ARCHIVE_VERSION = 3;
+export const ARCHIVE_VERSION = 4;
 export const MANIFEST_ENTRY = 'manifest.json';
 export const STATE_ENTRY = 'state.json';
 export const MAP_ARCHIVE_EXTENSIONS = ['png', 'jpg'] as const;
@@ -37,6 +37,7 @@ export const imageIdsOf = (state: GameState): ReadonlySet<string> =>
     [
       ...Object.values(state.tokens).map((token) => token.imageId),
       ...Object.values(state.creatures).map((creature) => creature.imageId),
+      ...Object.values(state.handouts).map((handout) => handout.imageId),
       ...Object.values(state.characters).map((character) => character.portraitId),
     ].filter((id) => id !== null),
   );

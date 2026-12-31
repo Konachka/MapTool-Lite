@@ -1,5 +1,6 @@
 import type { DiceSkin } from '../rules/dice-skin';
 import { formatDice, parseDice, rollDice, type RandomDie, type RollResult } from '../rules/dice';
+import { sceneAreas } from './areas';
 import { initiativeBonus, inTurnOrder, leaveBattle, nextTurn } from './battle';
 import type { Change } from './changes';
 import type { Command, CommandOf, CommandType, Rejection, TokenPatch } from './commands';
@@ -9,13 +10,16 @@ import { shareConditions } from './shared-conditions';
 import {
   activeBattle,
   activeScene,
+  AREA_LIMITS,
   BATTLE_KEY,
   CAMPAIGN_KEY,
   DRAWING_LIMITS,
+  type Area,
   type Battle,
   type Character,
   type Combatant,
   type GameState,
+  type Handout,
   type Scene,
   type Token,
 } from './state';
@@ -71,11 +75,17 @@ const setToken = (value: Token): Change => ({ table: 'tokens', id: value.id, val
 const setScene = (value: Scene): Change => ({ table: 'scenes', id: value.id, value });
 const setCharacter = (value: Character): Change => ({ table: 'characters', id: value.id, value });
 
+const setHandout = (value: Handout): Change => ({ table: 'handouts', id: value.id, value });
+
 const setBattle = (value: Battle | undefined): Change => ({
   table: 'battle',
   id: BATTLE_KEY,
   value: value ?? null,
 });
+
+/** The Master may touch everybody's; a player only their own. */
+export const canChangeArea = (user: User, { authorId }: Area): boolean =>
+  user.role === 'master' || authorId === user.id;
 
 /** What a player may change about a token of their own. */
 const PLAYER_TOKEN_FIELDS: readonly (keyof TokenPatch)[] = [
@@ -83,6 +93,8 @@ const PLAYER_TOKEN_FIELDS: readonly (keyof TokenPatch)[] = [
   'shape',
   'frameColor',
   'rotation',
+  'offGrid',
+  'flying',
   'hitPoints',
   'conditions',
 ];
@@ -253,6 +265,10 @@ const handlers: { readonly [TType in CommandType]: Handler<TType> } = {
         'drawings',
         sceneDrawings(state, id).map((drawing) => drawing.id),
       ),
+      ...remove(
+        'areas',
+        sceneAreas(state, id).map((area) => area.id),
+      ),
       ...(state.battle[BATTLE_KEY]?.sceneId === id ? [setBattle(undefined)] : []),
       { table: 'scenes', id, value: null },
       { table: 'campaign', id: CAMPAIGN_KEY, value: { ...campaign, activeSceneId } },
@@ -272,9 +288,9 @@ const handlers: { readonly [TType in CommandType]: Handler<TType> } = {
       id === null || id === creature?.id || Boolean(state.creatures[id]);
     if (!tokens.every(({ creatureId }) => isKnown(creatureId))) return 'missing';
     const top = highestOrder(Object.values(state.tokens));
-    const isNew = creature && !state.creatures[creature.id];
     return [
-      ...(isNew ? [{ table: 'creatures', id: creature.id, value: creature } as const] : []),
+      // Also when it is known: it may have been changed in the library since.
+      ...(creature ? [{ table: 'creatures', id: creature.id, value: creature } as const] : []),
       ...tokens.map((token, index) => setToken({ ...token, order: top + 1 + index })),
     ];
   },
@@ -370,6 +386,63 @@ const handlers: { readonly [TType in CommandType]: Handler<TType> } = {
       'drawings',
       sceneDrawings(state, sceneId).map((drawing) => drawing.id),
     ),
+
+  'area.add': ({ area }, context) => {
+    const { state, user } = context;
+    if (!state.scenes[area.sceneId]) return 'missing';
+    if (state.areas[area.id]) return 'duplicate';
+    if (!isMaster(context) && !isSceneOpenToPlayers(state, area.sceneId)) return 'forbidden';
+    const placed = sceneAreas(state, area.sceneId);
+    const oldest = placed.slice(0, Math.max(0, placed.length - AREA_LIMITS.perScene + 1));
+    const value = { ...area, authorId: user.id, order: highestOrder(placed) + 1 };
+    return [
+      ...remove(
+        'areas',
+        oldest.map(({ id }) => id),
+      ),
+      { table: 'areas', id: area.id, value },
+    ];
+  },
+  'area.move': ({ id, x, y, angle }, context) => {
+    const area = context.state.areas[id];
+    if (!area) return 'missing';
+    if (!canChangeArea(context.user, area)) return 'forbidden';
+    return [{ table: 'areas', id, value: { ...area, x, y, angle } }];
+  },
+  'area.remove': ({ ids }, { state, user }) => {
+    const areas = ids.map((id) => state.areas[id]);
+    if (!areas.every((area) => area !== undefined)) return 'missing';
+    return areas.every((area) => canChangeArea(user, area)) ? remove('areas', ids) : 'forbidden';
+  },
+
+  'handout.add': ({ handout }, { state }) => {
+    if (state.handouts[handout.id]) return 'duplicate';
+    const order = highestOrder(Object.values(state.handouts)) + 1;
+    return [setHandout({ ...handout, order, shownTo: [], shownAt: 0 })];
+  },
+  'handout.rename': ({ id, name }, { state }) => {
+    const handout = state.handouts[id];
+    return handout ? [setHandout({ ...handout, name })] : 'missing';
+  },
+  'handout.delete': ({ id }, { state }) =>
+    state.handouts[id] ? remove('handouts', [id]) : 'missing',
+  'handout.show': ({ id, to }, { state, environment }) => {
+    const handout = state.handouts[id];
+    if (!handout || !to.every((playerId) => state.players[playerId])) return 'missing';
+    // One picture at a time: a new one takes the place of the old on the same screen.
+    const replaced = Object.values(state.handouts).filter(
+      (other) => other.id !== id && other.shownTo.some((playerId) => to.includes(playerId)),
+    );
+    return [
+      ...replaced.map((other) =>
+        setHandout({
+          ...other,
+          shownTo: other.shownTo.filter((playerId) => !to.includes(playerId)),
+        }),
+      ),
+      setHandout({ ...handout, shownTo: to, shownAt: environment.now() }),
+    ];
+  },
 
   'character.create': ({ character }, context) => {
     if (context.state.characters[character.id]) return 'duplicate';
@@ -552,6 +625,9 @@ const PLAYER_COMMANDS: readonly CommandType[] = [
   'token.update',
   'drawing.add',
   'drawing.erase',
+  'area.add',
+  'area.move',
+  'area.remove',
   'character.create',
   'character.update',
   'character.portrait',
@@ -572,6 +648,7 @@ const PERMANENT_COMMANDS: readonly CommandType[] = [
   'player.remove',
   'scene.activate',
   'campaign.curtain',
+  'handout.show',
 ];
 
 /** The single way to change a game: checks the right to do it and says what changes. */

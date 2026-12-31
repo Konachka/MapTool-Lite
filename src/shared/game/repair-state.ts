@@ -83,6 +83,14 @@ export function repairState(state: GameState, fallback: Entity<'campaign'>): Gam
     tokens,
     fog: keep(state.fog, ({ sceneId }) => Boolean(scenes[sceneId])),
     drawings: keep(state.drawings, ({ sceneId }) => Boolean(scenes[sceneId])),
+    areas: keep(state.areas, ({ sceneId }) => Boolean(scenes[sceneId])),
+    // Nobody is looking at a picture in a game that has just been opened.
+    handouts: Object.fromEntries(
+      Object.entries(keep(state.handouts, () => true)).map(([key, handout]) => [
+        key,
+        { ...handout, shownTo: [] },
+      ]),
+    ),
     characters,
     creatures,
     battle: repairBattle(state.battle[BATTLE_KEY], tokens),

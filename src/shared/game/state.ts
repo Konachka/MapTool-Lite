@@ -66,6 +66,10 @@ export const TokenSchema = z.object({
   conditions: z.array(z.enum(CONDITIONS)),
   hidden: z.boolean(),
   locked: z.boolean(),
+  /** Stands wherever it is put instead of in a cell. */
+  offGrid: z.boolean().default(false),
+  /** Shown with wings, above the ground. */
+  flying: z.boolean().default(false),
   /** Higher ones are drawn on top. */
   order: z.number(),
   /** Never sent to players. */
@@ -108,6 +112,43 @@ export const DrawingSchema = z.object({
   width: z.number().positive().max(MAX_MAP_SIDE),
   points: z.array(PointSchema).min(1).max(DRAWING_LIMITS.points),
   order: z.number(),
+});
+
+export const AREA_SHAPES = ['circle', 'cone', 'line', 'cube'] as const;
+export const AREA_LIMITS = {
+  /** Feet. */
+  length: { min: 5, max: 500, step: 5 },
+  width: { min: 5, max: 100, step: 5 },
+  perScene: 100,
+} as const;
+const { length: AreaLength, width: AreaWidth } = AREA_LIMITS;
+
+/** What a spell covers on the map. */
+export const AreaSchema = PointSchema.extend({
+  id: IdSchema,
+  sceneId: IdSchema,
+  authorId: IdSchema,
+  shape: z.enum(AREA_SHAPES),
+  /** Where a cone or a line points: degrees, clockwise from the right. */
+  angle: z.number().min(0).lt(360),
+  /** Radius of a circle, side of a cube, otherwise the reach. Feet. */
+  length: z.number().min(AreaLength.min).max(AreaLength.max),
+  /** Of a line; the others do not use it. Feet. */
+  width: z.number().min(AreaWidth.min).max(AreaWidth.max),
+  color: HexColor,
+  order: z.number(),
+});
+
+/** A picture the Master keeps at hand to show to the players. */
+export const HandoutSchema = z.object({
+  id: IdSchema,
+  name: Name,
+  imageId: ImageIdSchema,
+  order: z.number(),
+  /** The players who have it on their screens. */
+  shownTo: z.array(IdSchema).max(100),
+  /** Milliseconds since 1970: one closed by a player opens again when it is shown again. */
+  shownAt: z.number(),
 });
 
 export const CharacterSchema = z.object({
@@ -213,6 +254,8 @@ export const TABLE_SCHEMAS = {
   tokens: TokenSchema,
   fog: FogSchema,
   drawings: DrawingSchema,
+  areas: AreaSchema,
+  handouts: HandoutSchema,
   characters: CharacterSchema,
   creatures: CreatureSchema,
   battle: BattleSchema,
@@ -233,6 +276,8 @@ export type Token = Entity<'tokens'>;
 export type FogShape = z.infer<typeof FogShapeSchema>;
 export type FogStroke = Entity<'fog'>;
 export type Drawing = Entity<'drawings'>;
+export type Area = Entity<'areas'>;
+export type Handout = Entity<'handouts'>;
 export type Character = Entity<'characters'>;
 export type Creature = Entity<'creatures'>;
 export type Battle = Entity<'battle'>;
@@ -253,6 +298,8 @@ export const GameStateSchema = z.object({
   characters: z.record(IdSchema, CharacterSchema),
   // Campaigns saved by older versions have none of these.
   drawings: z.record(IdSchema, DrawingSchema).default({}),
+  areas: z.record(IdSchema, AreaSchema).default({}),
+  handouts: z.record(IdSchema, HandoutSchema).default({}),
   creatures: z.record(IdSchema, CreatureSchema).default({}),
   battle: z.record(IdSchema, BattleSchema).default({}),
   players: z.record(IdSchema, PlayerSchema),
@@ -272,6 +319,8 @@ export const createGameState = (id: string, name: string): GameState => ({
   tokens: {},
   fog: {},
   drawings: {},
+  areas: {},
+  handouts: {},
   characters: {},
   creatures: {},
   battle: {},
