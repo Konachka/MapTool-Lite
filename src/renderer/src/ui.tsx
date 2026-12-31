@@ -168,6 +168,9 @@ export function TrashIcon(): ReactElement {
   );
 }
 
+/** What a picture of a token may be made from. */
+export const IMAGE_TYPES = 'image/png,image/jpeg,image/webp';
+
 /** Opens the system's file picker and hands over what was chosen. */
 export function pickFile(accept: string, onPick: (file: File) => void): void {
   const input = document.createElement('input');

@@ -12,6 +12,8 @@ import { IpcChannel, type Bootstrap } from '@shared/ipc';
 import { MAP_EXTENSIONS, type ImportResult } from '@shared/maps';
 import { SettingsSchema } from '@shared/settings';
 import { serveAssets } from './asset-protocol';
+import { registerCreatureIpc } from './creature-ipc';
+import { CreatureLibrary } from './creature-library';
 import { registerFilesIpc } from './files-ipc';
 import { loadIdentity } from './identity';
 import { saveImage } from './image-store';
@@ -180,7 +182,9 @@ export function registerIpc(
 
   const importer = createMapImporter(paths.maps);
   registerMapImport(importer);
-  registerTransferIpc({ paths, importer, currentState: () => hosted().state() });
+  const creatures = new CreatureLibrary(paths);
+  registerCreatureIpc(creatures, paths.images);
+  registerTransferIpc({ paths, importer, creatures, currentState: () => hosted().state() });
   registerFilesIpc();
   registerWindowIpc();
   registerUpdates();

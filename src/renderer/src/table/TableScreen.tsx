@@ -26,13 +26,13 @@ import { gridFromOutline } from '@shared/grid';
 import type { Settings } from '@shared/settings';
 import type { Translate } from '../App';
 import { SkinPicker } from '../dice/SkinPicker';
-import { CreatureLibrary, type CreatureLook, type Placement } from '../creatures/CreatureLibrary';
+import { CreatureLibrary, type Placement } from '../creatures/CreatureLibrary';
 import { CreatureWindow } from '../creatures/CreatureWindow';
 import { newCreature } from '../creatures/new-creature';
 import type { GameClient } from '../game/game-client';
 import { SettingsDialog } from '../settings/SettingsDialog';
 import { TokenImageDialog } from '../token-image/TokenImageDialog';
-import { pickFile } from '../ui';
+import { IMAGE_TYPES, pickFile } from '../ui';
 import type { MapView } from '../view/map-view';
 import { BattleBar } from './BattleBar';
 import { BattlePanel } from './BattlePanel';
@@ -97,28 +97,16 @@ interface TableProps extends TableScreenProps {
 
 type Dialog = 'menu' | 'players' | 'saves' | 'creatures' | 'settings';
 /** What the picture chosen in the dialog is for. */
-type ImageTarget =
-  | { readonly kind: 'new' }
-  | { readonly kind: 'token'; readonly token: Token }
-  | {
-      readonly kind: 'creature';
-      readonly look: CreatureLook;
-      readonly apply: (look: CreatureLook) => void;
-    };
+type ImageTarget = { readonly kind: 'new' } | { readonly kind: 'token'; readonly token: Token };
 
 /** The look the picture dialog starts with. */
-const lookOf = (target: ImageTarget): Pick<Token, 'shape' | 'frameColor'> => {
-  if (target.kind === 'token') return target.token;
-  return target.kind === 'creature'
-    ? target.look
-    : { shape: 'circle', frameColor: DEFAULT_FRAME_COLOR };
-};
+const lookOf = (target: ImageTarget): Pick<Token, 'shape' | 'frameColor'> =>
+  target.kind === 'token' ? target.token : { shape: 'circle', frameColor: DEFAULT_FRAME_COLOR };
 
 const MASTER_TABS = ['scenes', 'tokens', 'characters', 'battle', 'journal'] as const;
 const PLAYER_TABS = ['characters', 'battle', 'tokens', 'journal'] as const;
 const MASTER_TOOLS = ['select', 'ruler', 'pointer', 'draw', 'area', 'fog'] as const;
 const PLAYER_TOOLS = ['select', 'ruler', 'pointer', 'draw', 'area'] as const;
-const IMAGE_TYPES = 'image/png,image/jpeg,image/webp';
 
 const nameOf = (file: File): string => file.name.slice(0, file.name.lastIndexOf('.')) || file.name;
 
@@ -162,6 +150,7 @@ function Table({
   const [feet, setFeet] = useState<number>();
   const [picture, setPicture] = useState<{ readonly file: File; readonly target: ImageTarget }>();
   const [imageFailed, setImageFailed] = useState(false);
+  const [creatureLost, setCreatureLost] = useState(false);
   const mapImport = useMapImport(client);
   const [diceHost, settledRolls] = useDice(client, state, view, settings.diceAnimation);
   useAttention(state, user, settings.attention);
@@ -246,7 +235,7 @@ function Table({
     setSelected(new Set(tokens.map(({ id }) => id)));
     setDialog(undefined);
   };
-  const keepCreature = ({
+  const keepCreature = async ({
     name,
     imageId,
     shape,
@@ -254,14 +243,20 @@ function Table({
     size,
     hitPoints,
     notes,
-  }: Token): void => {
+  }: Token): Promise<void> => {
     const creature = {
       ...newCreature(name),
       ...{ imageId, shape, frameColor, size, notes },
       ...(hitPoints?.max ? { hitPoints: hitPoints.max } : {}),
     };
-    client.run({ type: 'creature.save', creature });
-    setDialog('creatures');
+    setCreatureLost(false);
+    try {
+      await window.maptool.saveCreature(creature);
+      setDialog('creatures');
+    } catch (error) {
+      console.error('The creature did not get into the library', error);
+      setCreatureLost(true);
+    }
   };
   const choosePicture = (target: ImageTarget): void => {
     pickFile(IMAGE_TYPES, (file) => {
@@ -280,8 +275,6 @@ function Table({
       if (target.kind === 'token') {
         const patch = { imageId, shape, frameColor };
         client.run({ type: 'token.update', ids: [target.token.id], patch });
-      } else if (target.kind === 'creature') {
-        target.apply({ imageId, shape, frameColor });
       } else if (scene) {
         addTokens([newToken(scene, center(), { name: nameOf(file), imageId, shape, frameColor })]);
       }
@@ -453,6 +446,11 @@ function Table({
         {imageFailed && (
           <div className="notice-card" role="alert">
             {t('image.failed')}
+          </div>
+        )}
+        {creatureLost && (
+          <div className="notice-card" role="alert">
+            {t('creatures.saveFailed')}
           </div>
         )}
       </div>
@@ -699,7 +697,7 @@ function Table({
             openToken(menuToken);
           }}
           onKeepCreature={() => {
-            keepCreature(menuToken);
+            void keepCreature(menuToken);
           }}
         />
       )}
@@ -725,12 +723,13 @@ function Table({
         <CreatureLibrary
           t={t}
           language={language}
-          client={client}
-          state={state}
-          canPlace={Boolean(scene)}
-          onPlace={placeCreature}
-          onPicture={(look, apply) => {
-            choosePicture({ kind: 'creature', look, apply });
+          table={{
+            hasMap: Boolean(scene),
+            onPlace: placeCreature,
+            onSaved: (creature) => {
+              // The campaign has a copy of its own for the tokens that stand on its maps.
+              if (state.creatures[creature.id]) client.run({ type: 'creature.save', creature });
+            },
           }}
           onClose={() => {
             setDialog(undefined);

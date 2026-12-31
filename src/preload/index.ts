@@ -8,6 +8,7 @@ import type {
   TransferResult,
 } from '@shared/campaigns';
 import type { ServerMessage } from '@shared/game/protocol';
+import type { Creature } from '@shared/game/state';
 import { IpcChannel, type Bootstrap, type MaptoolApi } from '@shared/ipc';
 import type { ImportResult } from '@shared/maps';
 import type { UpdateStatus } from '@shared/updates';
@@ -55,6 +56,14 @@ const api: MaptoolApi = {
   importCampaign: () => ipcRenderer.invoke(IpcChannel.ImportCampaign) as Promise<TransferResult>,
   cancelTransfer: () => ipcRenderer.invoke(IpcChannel.CancelTransfer) as Promise<void>,
   onTransferProgress: (listener) => subscribe<number>(IpcChannel.TransferProgress, listener),
+
+  listCreatures: () => ipcRenderer.invoke(IpcChannel.ListCreatures) as Promise<readonly Creature[]>,
+  saveCreature: (creature) =>
+    ipcRenderer.invoke(IpcChannel.SaveCreature, creature) as Promise<readonly Creature[]>,
+  deleteCreature: (id) =>
+    ipcRenderer.invoke(IpcChannel.DeleteCreature, id) as Promise<readonly Creature[]>,
+  saveCreatureImage: (data) =>
+    ipcRenderer.invoke(IpcChannel.SaveCreatureImage, data) as Promise<string>,
 
   joinGame: (request) => ipcRenderer.invoke(IpcChannel.JoinGame, request) as Promise<boolean>,
   leaveGame: () => ipcRenderer.invoke(IpcChannel.LeaveGame) as Promise<void>,

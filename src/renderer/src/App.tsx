@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { translate, type MessageKey } from '@shared/locale';
 import type { Settings } from '@shared/settings';
+import { CreatureLibrary } from './creatures/CreatureLibrary';
 import { GameClient } from './game/game-client';
 import { SkinPicker } from './dice/SkinPicker';
 import { SettingsDialog } from './settings/SettingsDialog';
@@ -30,6 +31,7 @@ export function App({ version, initialSettings }: AppProps): ReactElement {
   const [saveFailed, setSaveFailed] = useState(false);
   const [screen, setScreen] = useState<Screen>({ name: 'start' });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [creaturesOpen, setCreaturesOpen] = useState(false);
   const { language } = settings;
   const t: Translate = (key, params) => translate(language, key, params);
 
@@ -132,11 +134,23 @@ export function App({ version, initialSettings }: AppProps): ReactElement {
         saveFailed={saveFailed}
         onPlay={goTo('campaigns')}
         onJoin={goTo('join')}
+        onOpenCreatures={() => {
+          setCreaturesOpen(true);
+        }}
         onLanguageChange={(next) => void changeSettings({ language: next })}
         onOpenSettings={() => {
           setSettingsOpen(true);
         }}
       />
+      {creaturesOpen && (
+        <CreatureLibrary
+          t={t}
+          language={language}
+          onClose={() => {
+            setCreaturesOpen(false);
+          }}
+        />
+      )}
       {settingsOpen && (
         <SettingsDialog
           t={t}

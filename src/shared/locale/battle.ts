@@ -45,7 +45,11 @@ export const battleRu = {
   'creatures.copyName': '{name} (копия)',
   'creatures.delete': 'Удалить',
   'creatures.deleteQuestion':
-    'Удалить «{name}» из кампании? Токены на карте останутся, но без карточки.',
+    'Удалить «{name}» из библиотеки? Токены, которые уже стоят на картах, останутся вместе с карточкой.',
+  'creatures.readFailed':
+    'Не удалось прочитать библиотеку существ. Перезапустите приложение; если не поможет, обновите его.',
+  'creatures.saveFailed': 'Не удалось сохранить существо. Проверьте место на диске.',
+  'creatures.deleteFailed': 'Не удалось удалить существо. Попробуйте ещё раз.',
   'creatures.picture': 'Картинка токена',
   'creatures.count': 'Сколько',
   'creatures.hidden': 'Скрыть от игроков',
@@ -133,7 +137,11 @@ export const battleEn = {
   'creatures.copyName': '{name} (copy)',
   'creatures.delete': 'Delete',
   'creatures.deleteQuestion':
-    'Delete “{name}” from the campaign? Tokens stay on the map, but without the card.',
+    'Delete “{name}” from the library? Tokens already on maps stay, together with the card.',
+  'creatures.readFailed':
+    'Could not read the creature library. Restart the application; if that does not help, update it.',
+  'creatures.saveFailed': 'Could not save the creature. Check the free disk space.',
+  'creatures.deleteFailed': 'Could not delete the creature. Try again.',
   'creatures.picture': 'Token picture',
   'creatures.count': 'How many',
   'creatures.hidden': 'Hide from players',

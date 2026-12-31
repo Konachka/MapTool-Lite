@@ -6,13 +6,13 @@ import type { Translate } from '../App';
 import { NumberField } from '../table/NumberField';
 import { TokenPicture } from '../table/TokenPicture';
 import { TrashIcon } from '../ui';
-import type { CreatureLook } from './CreatureLibrary';
 
 interface CreatureEditorProps {
   readonly t: Translate;
   readonly draft: Creature;
   readonly onChange: (patch: Partial<Creature>) => void;
-  readonly onPicture: (current: CreatureLook, apply: (look: CreatureLook) => void) => void;
+  readonly saving: boolean;
+  readonly onPicture: () => void;
   readonly onSave: (creature: Creature) => void;
   readonly onCancel: () => void;
 }
@@ -26,10 +26,11 @@ const TEXT_FIELDS = [
 ] as const;
 const MAX_LENGTH = { name: 200, kind: 200, challenge: 20, hitDice: 200, speed: 200 } as const;
 
-/** Changes a draft: the campaign hears of it once, when it is saved. */
+/** Changes a draft: the library hears of it once, when it is saved. */
 export function CreatureEditor({
   t,
   draft,
+  saving,
   onChange: change,
   onPicture,
   onSave,
@@ -51,12 +52,7 @@ export function CreatureEditor({
     >
       <div className="row">
         <TokenPicture token={draft} />
-        <button
-          type="button"
-          onClick={() => {
-            onPicture(draft, change);
-          }}
-        >
+        <button type="button" onClick={onPicture}>
           {t('creatures.picture')}
         </button>
       </div>
@@ -190,7 +186,7 @@ export function CreatureEditor({
         />
       </label>
       <div className="row">
-        <button type="submit" className="primary">
+        <button type="submit" className="primary" disabled={saving}>
           {t('creature.save')}
         </button>
         <button type="button" onClick={onCancel}>

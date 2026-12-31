@@ -102,6 +102,38 @@ const mend = (state: GameState): GameState => {
   return campaign ? repairState(state, campaign) : state;
 };
 
+/** The latest state, and how far its journal has got since the snapshot. */
+function readLatest(database: DatabaseSync): {
+  readonly state: GameState;
+  readonly revision: number;
+  readonly pending: number;
+} {
+  const snapshot = SnapshotRow.parse(
+    database.prepare('SELECT revision, state FROM snapshot WHERE id = 1').get(),
+  );
+  const rows = database
+    .prepare('SELECT revision, changes FROM changes WHERE revision > ? ORDER BY revision')
+    .all(snapshot.revision)
+    .map((row) => ChangesRow.parse(row));
+  const state = rows.reduce<GameState>(
+    (current, { changes }) =>
+      applyChanges(current, z.array(ChangeSchema).parse(JSON.parse(changes))),
+    GameStateSchema.parse(JSON.parse(snapshot.state)),
+  );
+  return { state, revision: rows.at(-1)?.revision ?? snapshot.revision, pending: rows.length };
+}
+
+/** Looks into a campaign without starting it; the file stays as it is. */
+export function readCampaignState(path: string): GameState {
+  const database = new DatabaseSync(path, { readOnly: true });
+  try {
+    checkFormat(database);
+    return mend(readLatest(database).state);
+  } finally {
+    database.close();
+  }
+}
+
 /** One campaign on disk: a snapshot plus every change made since it was taken. */
 export class CampaignStore {
   readonly #database: DatabaseSync;
@@ -219,20 +251,9 @@ export class CampaignStore {
   }
 
   #readLatest(): GameState {
-    const snapshot = SnapshotRow.parse(
-      this.#database.prepare('SELECT revision, state FROM snapshot WHERE id = 1').get(),
-    );
-    const rows = this.#database
-      .prepare('SELECT revision, changes FROM changes WHERE revision > ? ORDER BY revision')
-      .all(snapshot.revision)
-      .map((row) => ChangesRow.parse(row));
-    const state = rows.reduce<GameState>(
-      (current, { changes }) =>
-        applyChanges(current, z.array(ChangeSchema).parse(JSON.parse(changes))),
-      GameStateSchema.parse(JSON.parse(snapshot.state)),
-    );
-    this.#revision = rows.at(-1)?.revision ?? snapshot.revision;
-    this.#pending = rows.length;
+    const { state, revision, pending } = readLatest(this.#database);
+    this.#revision = revision;
+    this.#pending = pending;
     return state;
   }
 

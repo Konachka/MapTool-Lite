@@ -8,6 +8,7 @@ import type {
   TransferResult,
 } from './campaigns';
 import type { ClientMessage, ServerMessage } from './game/protocol';
+import type { Creature } from './game/state';
 import type { ImportResult } from './maps';
 import type { Settings } from './settings';
 import type { UpdateStatus } from './updates';
@@ -35,6 +36,11 @@ export const IpcChannel = {
   ImportCampaign: 'campaigns:import',
   CancelTransfer: 'campaigns:cancel-transfer',
   TransferProgress: 'campaigns:transfer-progress',
+
+  ListCreatures: 'creatures:list',
+  SaveCreature: 'creatures:save',
+  DeleteCreature: 'creatures:delete',
+  SaveCreatureImage: 'creatures:save-image',
 
   JoinGame: 'session:join',
   LeaveGame: 'session:leave',
@@ -93,6 +99,13 @@ export interface MaptoolApi {
   readonly importCampaign: () => Promise<TransferResult>;
   readonly cancelTransfer: () => Promise<void>;
   readonly onTransferProgress: (listener: (fraction: number) => void) => () => void;
+
+  /** The library of this computer, shared by all campaigns. Every change returns what is in it now. */
+  readonly listCreatures: () => Promise<readonly Creature[]>;
+  readonly saveCreature: (creature: Creature) => Promise<readonly Creature[]>;
+  readonly deleteCreature: (id: string) => Promise<readonly Creature[]>;
+  /** Unlike `saveImage`, needs no running game. */
+  readonly saveCreatureImage: (data: ArrayBuffer) => Promise<string>;
 
   /** Returns false when the address makes no sense; everything else arrives as a status. */
   readonly joinGame: (request: JoinRequest) => Promise<boolean>;

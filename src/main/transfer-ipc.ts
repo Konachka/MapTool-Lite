@@ -7,6 +7,7 @@ import { CAMPAIGN_KEY, type GameState } from '@shared/game/state';
 import { IpcChannel } from '@shared/ipc';
 import type { MapInfo } from '@shared/maps';
 import { CampaignArchiveError, exportCampaign, importCampaign } from './campaign-archive';
+import type { CreatureLibrary } from './creature-library';
 import { safeFileName } from './files-ipc';
 import type { MapImporter } from './map-importer';
 import { createCampaign } from './session/campaign-library';
@@ -17,6 +18,7 @@ interface TransferOptions {
   /** The running game, if this window is its Master. */
   readonly currentState: () => GameState;
   readonly importer: MapImporter;
+  readonly creatures: CreatureLibrary;
 }
 
 /** Carries the reason of a failed map to the archive code, which decides what it means. */
@@ -30,7 +32,12 @@ class MapRejectedError extends Error {
 
 const FILTERS = [{ name: 'MapTool Lite', extensions: [ARCHIVE_EXTENSION] }];
 
-export function registerTransferIpc({ paths, currentState, importer }: TransferOptions): void {
+export function registerTransferIpc({
+  paths,
+  currentState,
+  importer,
+  creatures,
+}: TransferOptions): void {
   let running: AbortController | undefined;
 
   const transfer = async (
@@ -91,9 +98,19 @@ export function registerTransferIpc({ paths, currentState, importer }: TransferO
       const target = { mapsDirectory: paths.maps, imagesDirectory: paths.images, importMap };
       const state = await importCampaign(source, target, onProgress, signal);
       const name = basename(source, extname(source));
-      await createCampaign(paths.campaigns, name, () =>
-        repairState(state, { id: randomUUID(), name, activeSceneId: null, curtain: false }),
-      );
+      const repaired = repairState(state, {
+        id: randomUUID(),
+        name,
+        activeSceneId: null,
+        curtain: false,
+      });
+      await createCampaign(paths.campaigns, name, () => repaired);
+      try {
+        creatures.addUnknown(Object.values(repaired.creatures));
+      } catch (error) {
+        // The campaign itself is in place and can be played.
+        console.warn('The creatures of the campaign did not get into the library', error);
+      }
     });
   });
 
