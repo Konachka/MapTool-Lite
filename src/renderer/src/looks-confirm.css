@@ -1,0 +1,54 @@
+.looks-confirm {
+  inset: auto;
+  position-area: bottom span-left;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+  max-width: 18rem;
+  margin: 0.25rem 0;
+  padding: 0.75rem;
+  font-size: 0.9375rem;
+  text-align: left;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 50%);
+}
+
+.looks-confirm:focus {
+  outline: none;
+}
+
+.looks-confirm:popover-open {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.looks-confirm[data-brief='true']:popover-open {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+}
+
+.looks-confirm p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.looks-confirm-answers {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.looks-confirm-answers button {
+  padding: 0.25rem 0.75rem;
+}
+
+/* The question floats over the panel and would lose its place if the panel slid away. */
+.edge:has(.looks-confirm:popover-open) .edge-content {
+  transform: none;
+  transition: none;
+}

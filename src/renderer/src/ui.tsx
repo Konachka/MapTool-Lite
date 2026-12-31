@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -7,78 +8,95 @@ import {
   type ReactNode,
 } from 'react';
 import type { Translate } from './App';
+import './looks-confirm.css';
 
 interface ConfirmButtonProps {
   readonly t: Translate;
   readonly label: string;
-  readonly question: string;
+  /** For what is worth a warning; otherwise only "Are you sure?" with a yes and a no. */
+  readonly question?: string;
   readonly confirmLabel?: string;
   readonly className?: string;
   readonly children?: ReactNode;
   readonly onConfirm: () => void;
 }
 
-/** A button that asks once more, in place, before doing something that hurts. */
+/**
+ * A button that asks once more before doing something that hurts. The question floats beside the
+ * button, so nothing around it moves; a click elsewhere takes it away.
+ */
 export function ConfirmButton({
   t,
   label,
   question,
-  confirmLabel = t('common.delete'),
+  confirmLabel = t(question ? 'common.delete' : 'common.yes'),
   className,
   children,
   onConfirm,
 }: ConfirmButtonProps): ReactElement {
+  const id = useId();
+  const popover = useRef<HTMLDivElement>(null);
+  const refusal = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
+  const close = (): void => {
+    popover.current?.hidePopover();
+  };
+  return (
+    <>
       <button
         type="button"
         className={className}
         aria-label={children ? label : undefined}
         title={label}
-        onClick={() => {
-          setAsking(true);
-        }}
+        popoverTarget={id}
       >
         {children ?? label}
       </button>
-    );
-  }
-  return (
-    <div
-      className="confirm"
-      role="alertdialog"
-      aria-label={question}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopPropagation();
-        setAsking(false);
-      }}
-    >
-      <p>{question}</p>
-      <div className="row">
-        <button
-          type="button"
-          className="danger"
-          onClick={() => {
-            setAsking(false);
-            onConfirm();
-          }}
-        >
-          {confirmLabel}
-        </button>
-        <button
-          type="button"
-          autoFocus
-          onClick={() => {
-            setAsking(false);
-          }}
-        >
-          {t('common.cancel')}
-        </button>
+      <div
+        ref={popover}
+        id={id}
+        popover="auto"
+        className="looks-confirm"
+        data-brief={!question}
+        role="alertdialog"
+        aria-label={question ?? label}
+        tabIndex={-1}
+        onBeforeToggle={(event) => {
+          setAsking(event.newState === 'open');
+        }}
+        onToggle={(event) => {
+          if (event.newState === 'open') refusal.current?.focus();
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return;
+          // A dialog around the button would close as well.
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }}
+      >
+        {asking && (
+          <>
+            <p>{question ?? t('common.sure')}</p>
+            <div className="looks-confirm-answers">
+              <button
+                type="button"
+                className="danger"
+                onClick={() => {
+                  close();
+                  onConfirm();
+                }}
+              >
+                {confirmLabel}
+              </button>
+              <button ref={refusal} type="button" onClick={close}>
+                {t(question ? 'common.cancel' : 'common.no')}
+              </button>
+            </div>
+          </>
+        )}
       </div>
-    </div>
+    </>
   );
 }
 

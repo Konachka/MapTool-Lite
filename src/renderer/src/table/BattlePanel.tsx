@@ -28,8 +28,6 @@ interface BattlePanelProps {
 }
 
 const INITIATIVE = { min: -100, max: 200 } as const;
-/** A minute of the game, how long most effects last. */
-const USUAL_ROUNDS = 10;
 
 export function BattlePanel({
   t,
@@ -139,7 +137,7 @@ function FighterItem({
 }: FighterItemProps): ReactElement {
   const { entry, token } = fighter;
   const [condition, setCondition] = useState<Condition>('poisoned');
-  const [rounds, setRounds] = useState(USUAL_ROUNDS);
+  const [rounds, setRounds] = useState(0);
   const isMaster = user.role === 'master';
   const mayRoll = isMaster || token.ownerId === user.id;
   const effects = entry.effects.map((effect) =>
@@ -207,7 +205,7 @@ function FighterItem({
                 <NumberField
                   label={t('battle.effectRounds')}
                   value={rounds}
-                  min={1}
+                  min={0}
                   max={MOST_ROUNDS}
                   onChange={(value) => {
                     setRounds(Math.round(value));
@@ -215,8 +213,10 @@ function FighterItem({
                 />
                 <button
                   type="button"
+                  disabled={!rounds}
                   onClick={() => {
                     client.run({ type: 'battle.effect', tokenId: token.id, condition, rounds });
+                    setRounds(0);
                   }}
                 >
                   {t('battle.effectAdd')}

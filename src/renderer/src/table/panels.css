@@ -1,4 +1,4 @@
-/* The map stays reachable between the tabs and the corners of the window. */
+/* The map stays reachable above and below the tabs. */
 .edge[data-own-tabs='true'] {
   pointer-events: none;
 }
@@ -13,36 +13,48 @@
   overflow-y: auto;
 }
 
+.edge[data-side='right'][data-own-tabs='true'] {
+  --edge-tab: 2.625rem;
+}
+
 /* Fastened to the panel from outside, so that the tabs travel with it and stay in sight. */
 .panels-tabs {
-  --panels-top: 0rem;
   position: absolute;
-  top: calc(50% + var(--panels-top) / 2);
+  inset-block: 0.75rem;
   right: 100%;
   display: grid;
-  gap: 0.125rem;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 0.25rem;
   width: var(--edge-tab);
-  translate: 0 -50%;
+  container-type: size;
 }
 
 /* Below the order of turns, which an open panel would otherwise push the tabs onto. */
 .table[data-battle='true'] .panels-tabs {
-  --panels-top: 7rem;
+  top: 7rem;
 }
 
-/* Low windows, or a large interface scale, get tighter tabs: all of them have to fit. */
+/* The letters follow the height of the tabs: in a low window the longest word has to fit. */
 .panels-tabs button {
   display: grid;
   place-items: center;
   width: 100%;
-  padding: clamp(0.125rem, (100vh - 22rem) * 0.1, 0.75rem) 0;
+  padding: 0;
   writing-mode: vertical-rl;
   white-space: nowrap;
-  font-size: 0.8125rem;
+  font-size: clamp(0.6875rem, 4.5cqh, 1.125rem);
   line-height: 1;
   background: var(--panel);
   border-right: 0;
-  border-radius: 6px 0 0 6px;
+  border-radius: 8px 0 0 8px;
+}
+
+/* Here the tabs of an open panel reach the middle of the window, where the dice have their tab. */
+@media (max-width: 52rem) {
+  .panels-tabs {
+    bottom: 1.75rem;
+    gap: 0.125rem;
+  }
 }
 
 .panels-tabs button:focus-visible {
