@@ -276,7 +276,11 @@ export class MapView {
   #resize(): void {
     const { clientWidth, clientHeight } = this.host;
     if (!clientWidth || !clientHeight) return; // minimised window
-    this.#app.renderer.resize(clientWidth, clientHeight, this.#pixelRatio);
+    const { renderer } = this.#app;
+    // Pixi ignores a new size with the same count of physical pixels, which is what scaling the
+    // interface gives; by way of another size it notices.
+    if (renderer.resolution !== this.#pixelRatio) renderer.resize(1, 1, this.#pixelRatio);
+    renderer.resize(clientWidth, clientHeight, this.#pixelRatio);
     this.#moveCamera(this.#camera);
     this.#draw(); // the resized canvas is blank until drawn; waiting a frame would flicker
   }

@@ -105,8 +105,9 @@ async function expectTabsToFit(app: ElectronApplication, page: Page, name: strin
     const file = `${name}-${String(size.width)}x${String(size.height)}-${String(size.zoom)}`;
     await resize(app, size);
     await expect
-      .poll(() => page.evaluate(() => innerWidth))
-      .toBe(Math.round(size.width / size.zoom));
+      .poll(async () => Math.abs((await page.evaluate(() => innerWidth)) - size.width / size.zoom))
+      // Changing the scale back and forth can cost the page a pixel.
+      .toBeLessThan(2);
     await tabOf(page, 'Бой').hover();
     await expect.poll(() => isOnScreen(page, 'right')).toBe(true);
     await page.waitForTimeout(250);

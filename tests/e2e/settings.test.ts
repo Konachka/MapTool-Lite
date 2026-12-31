@@ -119,6 +119,8 @@ test('settings apply at once and survive a restart', async () => {
     await again.getByRole('button', { name: 'Вернуть обычные настройки' }).click();
     await again.getByRole('button', { name: 'Вернуть', exact: true }).click();
     await expect.poll(() => zoomOf(second)).toBe(1);
+    const [host, canvas] = [canvasOf(again), canvasOf(again).locator('canvas')];
+    await expect.poll(() => canvas.boundingBox()).toEqual(await host.boundingBox());
     await expect(again.getByLabel('Ваше имя в игре')).toHaveValue('Анна');
     await again.getByRole('tab', { name: 'Карта' }).click();
     await expect(again.getByRole('button', { name: 'Футы' })).toHaveAttribute(
