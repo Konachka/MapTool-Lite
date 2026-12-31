@@ -3,7 +3,6 @@ import { canMoveToken, type User } from '@shared/game/apply-command';
 import type { GameState, Scene } from '@shared/game/state';
 import type { Point } from '@shared/geometry';
 import type { GameClient } from '../game/game-client';
-import type { Tool } from './table-input';
 
 interface ShortcutsOptions {
   readonly client: GameClient;
@@ -12,7 +11,7 @@ interface ShortcutsOptions {
   readonly scene: Scene | undefined;
   readonly selection: ReadonlySet<string>;
   readonly onDuplicate: (ids: readonly string[]) => void;
-  readonly onTool: (tool: Tool) => void;
+  readonly onEscape: () => void;
 }
 
 const STEPS: Readonly<Record<string, Point>> = {
@@ -24,14 +23,16 @@ const STEPS: Readonly<Record<string, Point>> = {
 
 const TYPING = 'input, textarea, select, [contenteditable="true"]';
 
+const isTyping = (target: EventTarget | null): target is HTMLElement =>
+  target instanceof HTMLElement && target.matches(TYPING);
+
 /** Keys belong to whatever is being typed into or lies on top of the table. */
 const isElsewhere = ({ target }: KeyboardEvent): boolean =>
-  (target instanceof Element && target.matches(TYPING)) ||
-  document.querySelector('dialog[open]') !== null;
+  isTyping(target) || document.querySelector('dialog[open], :popover-open') !== null;
 
 export function useShortcuts(options: ShortcutsOptions): void {
   useEffect(() => {
-    const { client, state, user, scene, selection, onDuplicate, onTool } = options;
+    const { client, state, user, scene, selection, onDuplicate, onEscape } = options;
     const ids = [...selection];
 
     const move = ({ x, y }: Point): void => {
@@ -58,16 +59,19 @@ export function useShortcuts(options: ShortcutsOptions): void {
       },
     };
     const plain: Readonly<Record<string, () => void>> = {
-      Escape: () => {
-        onTool('select');
-      },
+      Escape: onEscape,
       Delete: () => {
         if (ids.length && user.role === 'master') client.run({ type: 'token.delete', ids });
       },
     };
 
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (isElsewhere(event)) return;
+      if (event.defaultPrevented) return;
+      if (isElsewhere(event)) {
+        // Out of the field first; the next press is for the table.
+        if (event.key === 'Escape' && isTyping(event.target)) event.target.blur();
+        return;
+      }
       const step = STEPS[event.key];
       const action =
         event.ctrlKey || event.metaKey

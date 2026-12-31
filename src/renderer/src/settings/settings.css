@@ -1,0 +1,120 @@
+/* A fixed height, so that the window does not jump when another section opens.
+   Both classes, because the general styles of a dialog come later in the page. */
+.modal.settings {
+  width: min(40rem, 100% - 2rem);
+  height: min(38rem, 100vh - 2rem);
+  max-height: none;
+  overflow: hidden;
+}
+
+.settings[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-tabs {
+  display: flex;
+  flex: none;
+  border-bottom: 1px solid #3a4a44;
+}
+
+.settings-tabs button {
+  flex: 1;
+  padding: 0.75rem 0;
+  font-size: 0.875rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+.settings-tabs button[aria-selected='true'] {
+  border-color: var(--accent);
+}
+
+.settings > .notice {
+  margin-top: 0.75rem;
+}
+
+.settings-body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 1rem;
+  min-height: 0;
+  padding: 1rem 0.5rem 0.25rem 0.25rem;
+  overflow-y: auto;
+}
+
+.settings-body [role='alert'] {
+  margin: 0;
+  color: var(--accent);
+}
+
+.settings-field {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 20rem);
+  gap: 0.25rem 1rem;
+  align-items: center;
+}
+
+.settings-field .hint {
+  grid-column: 2;
+}
+
+.settings-field .switch button {
+  flex: 1 1 auto;
+  padding-inline: 0.5rem;
+  white-space: nowrap;
+}
+
+.settings-range {
+  display: grid;
+  grid-template-columns: 1fr 3.5rem;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.settings-range output {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.settings-check .check {
+  cursor: pointer;
+}
+
+/* In line with the text rather than with the box before it. */
+.settings-check .hint {
+  margin-left: 1.5rem;
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.modal .settings-body h3 {
+  margin: 0 0 0.5rem;
+  color: var(--ink-quiet);
+}
+
+.settings-controls {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+}
+
+.settings-controls > div {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) 1fr;
+  gap: 1rem;
+}
+
+.settings-controls dt {
+  font-weight: 600;
+}
+
+.settings-controls dd {
+  margin: 0;
+}

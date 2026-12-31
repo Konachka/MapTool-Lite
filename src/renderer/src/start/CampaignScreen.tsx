@@ -46,7 +46,10 @@ export function CampaignScreen({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the state is set after a request
     void reload();
     return window.maptool.onTransferProgress((fraction) => {
-      setImporting({ status: 'running', fraction });
+      // The last report may come after the answer, which must stay.
+      setImporting((current) =>
+        current.status === 'running' ? { ...current, fraction } : current,
+      );
     });
   }, [reload]);
 

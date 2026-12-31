@@ -8,13 +8,16 @@ import type {
 } from '@shared/campaigns';
 import { DEFAULT_PORT } from '@shared/game/protocol';
 import { IdSchema } from '@shared/game/state';
+import type { ImageResult } from '@shared/images';
 import { IpcChannel, type Bootstrap } from '@shared/ipc';
 import { MAP_EXTENSIONS, type ImportResult } from '@shared/maps';
 import { SettingsSchema } from '@shared/settings';
 import { serveAssets } from './asset-protocol';
+import { registerCreatureIpc } from './creature-ipc';
+import { CreatureLibrary } from './creature-library';
 import { registerFilesIpc } from './files-ipc';
 import { loadIdentity } from './identity';
-import { saveImage } from './image-store';
+import { saveHandoutImage, saveImage } from './image-store';
 import { createMapImporter, type MapImporter } from './map-importer';
 import { readMap } from './map-library';
 import { hostAddresses, parseAddress } from './session/addresses';
@@ -36,6 +39,9 @@ import {
 import { loadSettings, saveSettings } from './settings-store';
 import type { AppPaths } from './storage';
 import { registerTransferIpc } from './transfer-ipc';
+import { registerUpdates } from './updates';
+import { applyInterfaceScale } from './window';
+import { registerWindowIpc } from './window-ipc';
 
 const NameSchema = z.string().trim().min(1).max(200);
 const JoinRequestSchema = z.object({
@@ -87,8 +93,11 @@ export function registerIpc(
     version: app.getVersion(),
     settings: await loadSettings(settingsPath),
   }));
-  ipcMain.handle(IpcChannel.SaveSettings, (_event, raw: unknown): void => {
-    saveSettings(settingsPath, SettingsSchema.parse(raw));
+  ipcMain.handle(IpcChannel.SaveSettings, (event, raw: unknown): void => {
+    const settings = SettingsSchema.parse(raw);
+    // Before saving, so that a full disk does not get in the way.
+    applyInterfaceScale(event.sender, settings);
+    saveSettings(settingsPath, settings);
   });
 
   ipcMain.handle(IpcChannel.ListCampaigns, (): Promise<readonly CampaignListItem[]> =>
@@ -160,6 +169,14 @@ export function registerIpc(
     return running.game.saveImage(new Uint8Array(ImageDataSchema.parse(raw)));
   });
 
+  ipcMain.handle(
+    IpcChannel.SaveHandoutImage,
+    async (_event, raw: unknown): Promise<ImageResult> => {
+      if (running?.role !== 'master') throw new Error('Only the Master has pictures to show');
+      return saveHandoutImage(paths.images, new Uint8Array(ImageDataSchema.parse(raw)));
+    },
+  );
+
   ipcMain.handle(IpcChannel.InvitePlayers, (): Promise<InvitationResult> => hosted().invite());
   ipcMain.handle(IpcChannel.StopInviting, (): Promise<void> => hosted().stopInviting());
   ipcMain.handle(IpcChannel.ListRestorePoints, (): readonly RestorePoint[] =>
@@ -174,8 +191,12 @@ export function registerIpc(
 
   const importer = createMapImporter(paths.maps);
   registerMapImport(importer);
-  registerTransferIpc({ paths, importer, currentState: () => hosted().state() });
+  const creatures = new CreatureLibrary(paths);
+  registerCreatureIpc(creatures, paths.images);
+  registerTransferIpc({ paths, importer, creatures, currentState: () => hosted().state() });
   registerFilesIpc();
+  registerWindowIpc();
+  registerUpdates();
   return { closeSession };
 }
 

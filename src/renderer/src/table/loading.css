@@ -1,0 +1,67 @@
+.map-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  font-size: 1.25rem;
+  background: var(--table);
+}
+
+.map-loading p {
+  margin: 0;
+}
+
+.map-loading .spinner {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.spinner {
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid #3a4a44;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spinner 0.9s linear infinite;
+}
+
+@keyframes spinner {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.notice-card.loading-notice {
+  display: grid;
+  justify-self: center;
+  width: 18rem;
+}
+
+.loading-notice ul {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.loading-notice li {
+  display: grid;
+  grid-template-columns: 1rem 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.loading-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loading-tick::before {
+  color: #6fbf73;
+  content: '✓';
+}

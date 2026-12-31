@@ -26,7 +26,7 @@ export default defineConfig({
     plugins: [react()],
     // Found only when first used, they would make the development server reload the open table.
     optimizeDeps: {
-      include: ['@pdf-lib/fontkit', 'cannon-es', 'pdf-lib', 'pdfjs-dist', 'pixi.js', 'three'],
+      include: ['cannon-es', 'pdfjs-dist', 'pixi.js', 'three'],
     },
   },
 });

@@ -2,6 +2,8 @@ import type { ReactElement } from 'react';
 import { LANGUAGES, LANGUAGE_NAMES, type Language } from '@shared/locale';
 import type { Translate } from '../App';
 import logo from '../assets/logo.svg';
+import { UpdateCheck, UpdateNotice } from './UpdateNotice';
+import { useUpdates } from './use-updates';
 
 interface StartScreenProps {
   readonly t: Translate;
@@ -10,7 +12,9 @@ interface StartScreenProps {
   readonly saveFailed: boolean;
   readonly onPlay: () => void;
   readonly onJoin: () => void;
+  readonly onOpenCreatures: () => void;
   readonly onLanguageChange: (language: Language) => void;
+  readonly onOpenSettings: () => void;
 }
 
 export function StartScreen({
@@ -20,11 +24,15 @@ export function StartScreen({
   saveFailed,
   onPlay,
   onJoin,
+  onOpenCreatures,
   onLanguageChange,
+  onOpenSettings,
 }: StartScreenProps): ReactElement {
+  const { update, wasAsked, check } = useUpdates();
   const actions = [
     { name: 'create', onClick: onPlay },
     { name: 'join', onClick: onJoin },
+    { name: 'creatures', onClick: onOpenCreatures },
   ] as const;
   return (
     <main className="start">
@@ -35,6 +43,8 @@ export function StartScreen({
           <p>{t('app.tagline')}</p>
         </div>
       </header>
+
+      <UpdateNotice t={t} update={update} />
 
       <nav className="start-actions">
         {actions.map(({ name, onClick }) => (
@@ -62,6 +72,10 @@ export function StartScreen({
             </label>
           ))}
         </fieldset>
+        <button type="button" onClick={onOpenSettings}>
+          {t('settings.title')}
+        </button>
+        <UpdateCheck t={t} update={update} wasAsked={wasAsked} onCheck={check} />
         <span className="version">{t('app.version', { version })}</span>
         {saveFailed && <p role="alert">{t('settings.saveFailed')}</p>}
       </footer>

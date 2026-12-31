@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { GameState, Roll } from '@shared/game/state';
+import { activeScene, type GameState, type Roll } from '@shared/game/state';
+import { WHOLE_VIEW, type DiceView } from '../dice/camera';
 import { DiceStage } from '../dice/DiceStage';
+import { anchorDice } from '../dice/map-anchor';
 import type { GameClient } from '../game/game-client';
+import type { MapView } from '../view/map-view';
 import { DEFAULT_FRAME_COLOR } from './new-token';
 
 /** Dice that wait longer than this are not worth watching; only their result is shown. */
 const LONGEST_QUEUE = 2;
-const DICE_STAY_MS = 2500;
+const DICE_STAY_MS = 5000;
 const RESULT_STAYS_MS = 8000;
 
 /**
@@ -16,15 +19,20 @@ const RESULT_STAYS_MS = 8000;
 export function useDice(
   client: GameClient,
   state: GameState,
+  view: MapView | undefined,
   animated: boolean,
 ): readonly [host: RefObject<HTMLDivElement | null>, settled: readonly Roll[]] {
   const hostRef = useRef<HTMLDivElement>(null);
-  const latest = useRef({ state, animated });
+  const latest = useRef({ state, view, animated });
+  /** Keeps the dice where they fell while the map moves beneath them. */
+  const follow = useRef<() => void>(undefined);
   const [settled, setSettled] = useState<readonly Roll[]>([]);
 
   useEffect(() => {
-    latest.current = { state, animated };
-  }, [state, animated]);
+    latest.current = { state, view, animated };
+  }, [state, view, animated]);
+
+  useEffect(() => view?.watch(() => follow.current?.()), [view]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -52,9 +60,18 @@ export function useDice(
     };
     const show = async (roll: Roll): Promise<void> => {
       window.clearTimeout(clearing);
+      const { view: map } = latest.current;
+      const scene = activeScene(latest.current.state);
+      const whole = (): DiceView => WHOLE_VIEW;
+      const place = map && scene ? anchorDice(map, scene.grid.size) : whole;
+      follow.current = () => {
+        stage.setView(place());
+      };
+      stage.clear();
+      follow.current();
       const color = latest.current.state.players[roll.userId]?.color ?? DEFAULT_FRAME_COLOR;
       try {
-        await stage.roll({ id: roll.id, dice: roll.dice, color });
+        await stage.roll({ id: roll.id, dice: roll.dice, color, skin: roll.skin });
       } catch (error) {
         console.error('The dice could not be shown', error);
       }
@@ -80,6 +97,7 @@ export function useDice(
     });
     return () => {
       disposed = true;
+      follow.current = undefined;
       unsubscribe();
       timers.forEach((timer) => {
         window.clearTimeout(timer);

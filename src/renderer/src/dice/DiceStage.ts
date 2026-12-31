@@ -1,4 +1,5 @@
 import './dice-stage.css';
+import type { DiceView } from './camera';
 import { DiceScene } from './dice-scene';
 import { planRoll, type DiceRoll } from './plan';
 import { STEP_SECONDS } from './simulate';
@@ -52,10 +53,17 @@ export class DiceStage {
     const ticket = this.#latest;
     const plan = await planRoll(roll);
     if (!plan || ticket !== this.#latest) return;
-    this.#scene.show(plan, roll.color);
+    this.#scene.show(plan, roll.color, roll.skin);
     if (wantsMotion()) await this.#play(this.#scene, plan.frameCount);
     // Whoever cleared the stage meanwhile has already removed these dice.
     if (ticket === this.#latest) this.#scene.drawResult();
+  }
+
+  /** Lets the dice follow the map. Cheap enough to call on every frame of its motion. */
+  setView(view: DiceView): void {
+    const isStale = this.#scene?.setView(view) === true;
+    // Dice in motion are drawn on the next frame anyway.
+    if (isStale && !this.#finish) this.#scene.render();
   }
 
   clear(): void {

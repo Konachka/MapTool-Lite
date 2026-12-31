@@ -261,6 +261,15 @@ describe('dragging and pointing', () => {
     expect(master.messages.filter(({ type }) => type === 'drag')).toHaveLength(1);
   });
 
+  test('the way of an invisible friend is not shown, even in a battle', () => {
+    const { host, master } = start();
+    const { client } = joinAsHero(host, master);
+    master.command({ type: 'token.update', ids: ['friend'], patch: { conditions: ['invisible'] } });
+    master.command({ type: 'battle.join', tokenIds: ['friend'] });
+    drag(master, 'friend', 640);
+    expect(client.last('drag')).toBeUndefined();
+  });
+
   test('hidden tokens and tokens entering the fog are not betrayed', () => {
     const { host, master } = start();
     const { client } = joinAsHero(host, master);
@@ -294,6 +303,9 @@ test('maps and pictures are only for those who were let in', () => {
   const mapId = host.state.scenes['tavern']?.mapId ?? '';
   expect(host.canReadMap(token, mapId, undefined)).toBe(true);
   expect(host.canReadMap(token, 'b'.repeat(64), undefined)).toBe(false);
+  master.command({ type: 'campaign.curtain', closed: true });
+  expect(host.canReadMap(token, mapId, undefined)).toBe(false);
+  master.command({ type: 'campaign.curtain', closed: false });
   master.command({ type: 'scene.update', id: 'tavern', patch: { fogEnabled: true } });
   expect(host.canReadMap(token, mapId, { left: 0, top: 0, right: 512, bottom: 512 })).toBe(false);
   client.connection?.close();
@@ -318,4 +330,18 @@ test('ending the game for players leaves the Master at the table', () => {
   expect(host.state.players[id]?.online).toBe(false);
   master.command(move('goblin'));
   expect(host.state.tokens['goblin']?.x).toBe(111);
+});
+
+test('the Master learns who has the map on the screen', () => {
+  const { host, master } = start();
+  const { client, id } = joinAsHero(host, master);
+  const loaded = (): string | null | undefined => master.state?.players[id]?.loadedSceneId;
+  expect(loaded()).toBeNull();
+  client.connection?.receive({ type: 'loaded', sceneId: 'tavern' });
+  expect(loaded()).toBe('tavern');
+  client.connection?.close();
+  expect(loaded()).toBeNull();
+  // Someone who comes back starts from nothing, whatever was on the screen before.
+  joinAsHero(host, master);
+  expect(loaded()).toBeNull();
 });

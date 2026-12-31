@@ -73,8 +73,8 @@ describe('a character from Long Story Short', () => {
     expect(sheet.texts.proficiencies).toContain('Языки: Все');
   });
 
-  test('points out a shield that switches off unarmored defense', () => {
-    expect(notes).toEqual(['shieldWithUnarmoredDefense']);
+  test('has nothing to point out', () => {
+    expect(notes).toEqual([]);
   });
 });
 

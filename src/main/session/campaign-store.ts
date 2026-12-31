@@ -2,9 +2,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { CampaignProblem, RestorePoint } from '@shared/campaigns';
 import { applyChanges, ChangeSchema, type Change } from '@shared/game/changes';
+import { repairState } from '@shared/game/repair-state';
 import { CAMPAIGN_KEY, GameStateSchema, type GameState } from '@shared/game/state';
 
-export const CAMPAIGN_FORMAT = 1;
+/**
+ * 2 added the library of creatures and the battle, 3 the drawings and the curtain, 4 the
+ * areas of spells and the pictures to show. The defaults of the new fields are all the migration they need.
+ */
+export const CAMPAIGN_FORMAT = 4;
 
 export class CampaignStoreError extends Error {
   override readonly name = 'CampaignStoreError';
@@ -91,6 +96,44 @@ export function readCampaignSummary(path: string): CampaignSummary {
   }
 }
 
+/** Older versions did not keep the conditions of a sheet and of its token the same. */
+const mend = (state: GameState): GameState => {
+  const campaign = state.campaign[CAMPAIGN_KEY];
+  return campaign ? repairState(state, campaign) : state;
+};
+
+/** The latest state, and how far its journal has got since the snapshot. */
+function readLatest(database: DatabaseSync): {
+  readonly state: GameState;
+  readonly revision: number;
+  readonly pending: number;
+} {
+  const snapshot = SnapshotRow.parse(
+    database.prepare('SELECT revision, state FROM snapshot WHERE id = 1').get(),
+  );
+  const rows = database
+    .prepare('SELECT revision, changes FROM changes WHERE revision > ? ORDER BY revision')
+    .all(snapshot.revision)
+    .map((row) => ChangesRow.parse(row));
+  const state = rows.reduce<GameState>(
+    (current, { changes }) =>
+      applyChanges(current, z.array(ChangeSchema).parse(JSON.parse(changes))),
+    GameStateSchema.parse(JSON.parse(snapshot.state)),
+  );
+  return { state, revision: rows.at(-1)?.revision ?? snapshot.revision, pending: rows.length };
+}
+
+/** Looks into a campaign without starting it; the file stays as it is. */
+export function readCampaignState(path: string): GameState {
+  const database = new DatabaseSync(path, { readOnly: true });
+  try {
+    checkFormat(database);
+    return mend(readLatest(database).state);
+  } finally {
+    database.close();
+  }
+}
+
 /** One campaign on disk: a snapshot plus every change made since it was taken. */
 export class CampaignStore {
   readonly #database: DatabaseSync;
@@ -128,9 +171,13 @@ export class CampaignStore {
     try {
       checkFormat(store.#database);
       const latest = store.#attempt(() => store.#readLatest());
-      const state = latest ?? store.#attempt(() => store.#readNewestPoint());
-      if (!state) throw new CampaignStoreError('damaged');
-      if (!latest) store.#writeSnapshot(state);
+      const found = latest ?? store.#attempt(() => store.#readNewestPoint());
+      if (!found) throw new CampaignStoreError('damaged');
+      const isOld = Number(readMeta(store.#database, 'format')) < CAMPAIGN_FORMAT;
+      const state = isOld ? mend(found) : found;
+      if (!latest || isOld) store.#writeSnapshot(state);
+      // From here on the file may hold what an older version would not understand.
+      store.#writeMeta('format', String(CAMPAIGN_FORMAT));
       return { store, state, recovered: !latest };
     } catch (error) {
       store.close();
@@ -181,7 +228,7 @@ export class CampaignStore {
 
   readRestorePoint(id: number): GameState {
     const row = this.#database.prepare('SELECT state FROM restore_points WHERE id = ?').get(id);
-    return GameStateSchema.parse(JSON.parse(StateRow.parse(row).state));
+    return mend(GameStateSchema.parse(JSON.parse(StateRow.parse(row).state)));
   }
 
   /** Folds the journal into the snapshot, which also refreshes the summary. */
@@ -204,20 +251,9 @@ export class CampaignStore {
   }
 
   #readLatest(): GameState {
-    const snapshot = SnapshotRow.parse(
-      this.#database.prepare('SELECT revision, state FROM snapshot WHERE id = 1').get(),
-    );
-    const rows = this.#database
-      .prepare('SELECT revision, changes FROM changes WHERE revision > ? ORDER BY revision')
-      .all(snapshot.revision)
-      .map((row) => ChangesRow.parse(row));
-    const state = rows.reduce<GameState>(
-      (current, { changes }) =>
-        applyChanges(current, z.array(ChangeSchema).parse(JSON.parse(changes))),
-      GameStateSchema.parse(JSON.parse(snapshot.state)),
-    );
-    this.#revision = rows.at(-1)?.revision ?? snapshot.revision;
-    this.#pending = rows.length;
+    const { state, revision, pending } = readLatest(this.#database);
+    this.#revision = revision;
+    this.#pending = pending;
     return state;
   }
 

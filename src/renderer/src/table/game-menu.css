@@ -1,0 +1,13 @@
+.modal.game-menu {
+  width: min(20rem, 100% - 2rem);
+}
+
+.game-menu[open] {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.game-menu > button {
+  padding: 0.75rem;
+  font-size: 1rem;
+}

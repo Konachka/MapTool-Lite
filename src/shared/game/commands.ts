@@ -1,11 +1,19 @@
 import { z } from 'zod';
 import { GridSchema } from '../grid';
 import { CharacterSheetSchema } from '../rules/character';
+import { CONDITIONS } from '../rules/conditions';
+import { DiceSkinSchema } from '../rules/dice-skin';
 import { ROLL_MODES } from '../rules/dice';
 import {
+  AreaSchema,
+  BattleSchema,
   CharacterSchema,
+  CreatureSchema,
+  DrawingSchema,
   FogShapeSchema,
+  HandoutSchema,
   IdSchema,
+  MOST_ROUNDS,
   PointSchema,
   SceneSchema,
   TokenSchema,
@@ -23,12 +31,17 @@ export const TokenPatchSchema = TokenSchema.omit({
   sceneId: true,
   x: true,
   y: true,
-}).partial();
+  creatureId: true,
+})
+  // Without their defaults, or a patch that does not mention them would switch them off.
+  .extend({ offGrid: z.boolean(), flying: z.boolean() })
+  .partial();
 export type TokenPatch = Readonly<z.infer<typeof TokenPatchSchema>>;
 
 /** Everything anyone can ask the game to do. Ids of new entities are made by whoever asks. */
 export const CommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('campaign.rename'), name: Name.min(1) }),
+  z.object({ type: z.literal('campaign.curtain'), closed: z.boolean() }),
 
   z.object({
     type: z.literal('scene.create'),
@@ -40,6 +53,8 @@ export const CommandSchema = z.discriminatedUnion('type', [
 
   z.object({
     type: z.literal('token.create'),
+    /** Joins the library of the campaign together with its first token. */
+    creature: CreatureSchema.optional(),
     tokens: z
       .array(TokenSchema.omit({ order: true }))
       .min(1)
@@ -68,6 +83,35 @@ export const CommandSchema = z.discriminatedUnion('type', [
     to: z.enum(['covered', 'revealed']),
   }),
 
+  z.object({
+    type: z.literal('drawing.add'),
+    drawing: DrawingSchema.omit({ authorId: true, order: true }),
+  }),
+  z.object({ type: z.literal('drawing.erase'), ids: Ids }),
+  z.object({ type: z.literal('drawing.clear'), sceneId: IdSchema }),
+
+  z.object({
+    type: z.literal('area.add'),
+    area: AreaSchema.omit({ authorId: true, order: true }),
+  }),
+  AreaSchema.pick({ id: true, x: true, y: true, angle: true }).extend({
+    type: z.literal('area.move'),
+  }),
+  z.object({ type: z.literal('area.remove'), ids: Ids }),
+
+  z.object({
+    type: z.literal('handout.add'),
+    handout: HandoutSchema.pick({ id: true, name: true, imageId: true }),
+  }),
+  z.object({ type: z.literal('handout.rename'), id: IdSchema, name: Name.min(1) }),
+  z.object({ type: z.literal('handout.delete'), id: IdSchema }),
+  /** Takes the picture off the screens of everyone who is not named. */
+  z.object({
+    type: z.literal('handout.show'),
+    id: IdSchema,
+    to: HandoutSchema.shape.shownTo,
+  }),
+
   z.object({ type: z.literal('character.create'), character: CharacterSchema }),
   z.object({
     type: z.literal('character.update'),
@@ -86,6 +130,38 @@ export const CommandSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('character.delete'), id: IdSchema }),
 
+  z.object({ type: z.literal('creature.save'), creature: CreatureSchema }),
+  z.object({ type: z.literal('creature.delete'), id: IdSchema }),
+
+  /** Starts a battle when there is none on the open map. */
+  z.object({ type: z.literal('battle.join'), tokenIds: Ids }),
+  z.object({ type: z.literal('battle.leave'), tokenIds: Ids }),
+  z.object({
+    type: z.literal('battle.roll'),
+    /** Of the roll that goes to the journal. */
+    id: IdSchema,
+    tokenId: IdSchema,
+    label: Name,
+    mode: z.enum(ROLL_MODES),
+    skin: DiceSkinSchema.nullable().optional(),
+  }),
+  z.object({
+    type: z.literal('battle.setInitiative'),
+    tokenId: IdSchema,
+    initiative: BattleSchema.shape.entries.element.shape.initiative,
+  }),
+  z.object({ type: z.literal('battle.next') }),
+  /** Names the token, so that a second click does not end the turn of the next one. */
+  z.object({ type: z.literal('battle.finish'), tokenId: IdSchema }),
+  z.object({ type: z.literal('battle.turn'), tokenId: IdSchema }),
+  z.object({
+    type: z.literal('battle.effect'),
+    tokenId: IdSchema,
+    condition: z.enum(CONDITIONS),
+    rounds: z.int().min(1).max(MOST_ROUNDS),
+  }),
+  z.object({ type: z.literal('battle.end') }),
+
   z.object({
     type: z.literal('dice.roll'),
     id: IdSchema,
@@ -93,6 +169,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
     label: Name,
     mode: z.enum(ROLL_MODES),
     hidden: z.boolean(),
+    skin: DiceSkinSchema.nullable().optional(),
   }),
 
   z.object({ type: z.literal('player.accept'), id: IdSchema }),

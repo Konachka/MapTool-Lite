@@ -6,10 +6,13 @@ import { launch, withTemporaryDirectory } from './launch';
 import {
   answerFileDialog,
   canvasOf,
+  chooseInMenu,
   createCampaign,
+  expectSteadyDiceMenu,
   drag,
   hoverAt,
   leavePanels,
+  openConditions,
   openPanel,
   openTab,
   pick,
@@ -143,8 +146,17 @@ test('a Game Master and two players share one table', async () => {
 
     await test.step('token menu', async () => {
       await master.mouse.click(...(await toScreen(master, ...goblinAt)), { button: 'right' });
-      await master.locator('.token-menu').getByRole('button', { name: 'Отравлен' }).click();
+      const conditions = await openConditions(master);
+      for (const name of ['Отравлен', 'Схвачен']) {
+        await conditions.getByRole('button', { name }).click();
+        await expect(conditions.getByRole('button', { name })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+      }
       await master.screenshot({ path: 'test-results/g-token-menu.png' });
+      await master.getByRole('button', { name: 'Повернуть' }).click();
+      await expect(conditions).toBeHidden();
       await master.getByRole('button', { name: 'Свойства токена' }).click();
       await master.getByLabel('Считать хиты').check();
       await master.getByLabel('Максимум хитов').fill('7');
@@ -158,6 +170,24 @@ test('a Game Master and two players share one table', async () => {
       await master.mouse.click(...(await toScreen(master, ...goblinAt)), { button: 'right' });
       await master.getByRole('button', { name: 'Показать игрокам' }).click();
       await expect(anna.getByRole('button', { name: 'Гоблин' })).toBeVisible();
+    });
+
+    await test.step('a token off the grid stands where it is put, also in the air', async () => {
+      const choose = async (name: string): Promise<void> => {
+        await anna.mouse.click(...(await toScreen(anna, ...heroAt)), { button: 'right' });
+        await anna.locator('.token-menu').getByRole('button', { name }).click();
+      };
+      await leavePanels(anna);
+      await choose('Открепить от сетки');
+      await choose('Взлететь');
+      // Less than half a cell: a token on the grid would go back to where it was.
+      await drag(anna, heroAt, [heroAt[0] + 40, heroAt[1]]);
+      await expect.poll(() => hoverAt(master, heroAt[0] + 75, heroAt[1])).toBe('movable');
+      await anna.screenshot({ path: 'test-results/g-flying.png' });
+      await choose('Приземлиться');
+      await choose('Привязать к сетке');
+      await expect.poll(() => hoverAt(master, heroAt[0] + 60, heroAt[1])).toBe('');
+      await expect.poll(() => hoverAt(master, heroAt[0] - 40, heroAt[1])).toBe('movable');
     });
 
     await test.step('fog hides tokens from players', async () => {
@@ -175,7 +205,7 @@ test('a Game Master and two players share one table', async () => {
     });
 
     await test.step('dice are seen by everyone', async () => {
-      await openPanel(anna, 'bottom');
+      await expectSteadyDiceMenu(anna);
       await anna.getByLabel('Что бросить').fill('2к6+к20+3');
       await anna.screenshot({ path: 'test-results/g-dice-tray.png' });
       await anna.getByLabel('Что бросить').press('Enter');
@@ -198,63 +228,8 @@ test('a Game Master and two players share one table', async () => {
       await expect(boris.locator('.journal li')).toHaveCount(1);
     });
 
-    await test.step('the sheet is printed to a PDF', async () => {
-      const printed = join(directory, 'sheet.pdf');
-      await answerSaveDialog(annaApp, printed);
-      await openTab(anna, 'Герои');
-      await anna.locator('.item-list .item').click();
-      await anna.getByRole('button', { name: 'Сохранить в PDF' }).click();
-      await expect
-        .poll(async () => (await stat(printed).catch(() => ({ size: 0 }))).size, {
-          timeout: 20_000,
-        })
-        .toBeGreaterThan(10_000);
-      await anna.keyboard.press('Escape');
-    });
-
-    await test.step('a PDF is opened for notes', async () => {
-      await openPanel(boris, 'left');
-      await pick(boris, 'Открыть PDF', join(FIXTURES, 'lss-monk.pdf'));
-      await expect(boris.locator('.pdf-window canvas').first()).toBeVisible({ timeout: 20_000 });
-      await boris.waitForTimeout(1500);
-      await boris.screenshot({ path: 'test-results/g-pdf.png' });
-      await boris.getByRole('button', { name: /^Текст/ }).click();
-      await boris
-        .locator('.pdf-notes-layer')
-        .first()
-        .click({ position: { x: 300, y: 60 } });
-      await boris.keyboard.type('Пометка');
-      await boris.keyboard.press('Escape');
-      const saveNotes = boris.locator('.pdf-window').getByRole('button', { name: 'Сохранить' });
-      await expect(saveNotes).toBeEnabled();
-      await boris.keyboard.press('Control+z');
-      await expect(saveNotes).toBeDisabled();
-      await boris
-        .locator('.pdf-notes-layer')
-        .first()
-        .click({ position: { x: 300, y: 60 } });
-      await boris.keyboard.type('Пометка');
-      await boris.keyboard.press('Escape');
-      const noted = join(directory, 'noted.pdf');
-      await answerSaveDialog(borisApp, noted);
-      await boris.keyboard.press('Escape');
-      await expect(boris.getByText('Пометки не сохранены')).toBeVisible();
-      await boris.screenshot({ path: 'test-results/g-pdf-unsaved.png' });
-      await boris.getByRole('button', { name: 'Отмена' }).click();
-      await boris.locator('.pdf-window').getByRole('button', { name: 'Сохранить' }).click();
-      await expect
-        .poll(async () => (await stat(noted).catch(() => ({ size: 0 }))).size)
-        .toBeTruthy();
-      await expect(
-        boris.locator('.pdf-window').getByRole('button', { name: 'Сохранить' }),
-      ).toBeDisabled();
-      await boris.keyboard.press('Escape');
-      await expect(boris.locator('.pdf-window')).toBeHidden();
-    });
-
     await test.step('leaving ends the game for the players', async () => {
-      await openPanel(master, 'left');
-      await master.getByRole('button', { name: 'Выйти в меню' }).click();
+      await chooseInMenu(master, 'Выйти в меню');
       await expect(anna.getByText('Мастер закончил игру')).toBeVisible();
       await expect(master.getByText('Играть Мастером')).toBeVisible();
     });
@@ -267,19 +242,18 @@ test('a Game Master and two players share one table', async () => {
       await expect(master.getByRole('button', { name: 'Гоблин' }).last()).toBeVisible();
       const archive = join(directory, 'campaign.mtlite');
       await answerSaveDialog(masterApp, archive);
-      await openPanel(master, 'left');
-      await master.getByRole('button', { name: 'Сохранения' }).click();
+      await chooseInMenu(master, 'Сохранения');
       await master.getByLabel('Например: перед битвой с драконом').fill('Перед драконом');
       await master.getByRole('button', { name: 'Запомнить' }).click();
       await master.getByRole('button', { name: 'Сохранить файл' }).click();
-      await expect(master.getByText('Готово').first()).toBeVisible();
+      await expect
+        .poll(async () => (await stat(archive).catch(() => ({ size: 0 }))).size)
+        .toBeGreaterThan(1000);
       await master.screenshot({ path: 'test-results/g-saves.png' });
-      expect((await stat(archive)).size).toBeGreaterThan(1000);
       await master.keyboard.press('Escape');
 
       await answerFileDialog(borisApp, archive);
-      await openPanel(boris, 'left');
-      await boris.getByRole('button', { name: 'Выйти в меню' }).click();
+      await chooseInMenu(boris, 'Выйти в меню');
       await boris.getByText('Играть Мастером').click();
       await boris.getByRole('button', { name: 'Открыть файл кампании' }).click();
       await expect(boris.getByText('Проклятие тестов').first()).toBeVisible();

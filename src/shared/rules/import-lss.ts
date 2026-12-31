@@ -11,11 +11,7 @@ import {
 import { clamp } from '../geometry';
 
 /** Places worth a look after an import; each has a message in the interface dictionary. */
-export const IMPORT_NOTES = [
-  'shieldWithUnarmoredDefense',
-  'textTruncated',
-  'fieldsUnclear',
-] as const;
+export const IMPORT_NOTES = ['textTruncated', 'fieldsUnclear'] as const;
 export type ImportNote = (typeof IMPORT_NOTES)[number];
 
 export interface ImportedSheet {
@@ -162,7 +158,6 @@ const parseJson = (text: string): unknown => {
   }
 };
 
-const UNARMORED_DEFENSE_CLASSES = ['монах', 'monk'] as const;
 export const LEVELS = { min: 1, max: 30 } as const;
 export const SCORES = { min: 1, max: 50 } as const;
 export const DEATH_SAVES = 3;
@@ -175,12 +170,6 @@ export const whole = (
   min: number,
   max: number,
 ): number => clamp(Math.round(value ?? fallback), min, max);
-
-/** Monks lose Unarmored Defense while they hold a shield, so the two together look like a mistake. */
-export const shieldNotes = (className: string, shield: boolean): readonly ImportNote[] =>
-  shield && UNARMORED_DEFENSE_CLASSES.some((name) => className.toLowerCase().includes(name))
-    ? ['shieldWithUnarmoredDefense']
-    : [];
 
 /** Reads a character exported from Long Story Short as JSON. */
 export function importLssJson(text: string): ImportedSheet {
@@ -196,7 +185,6 @@ export function importLssJson(text: string): ImportedSheet {
   const resources = read(data, 'resources');
   const hitDieCount = readNumber(data, 'info', 'level', 'value');
   const level = whole(hitDieCount, 1, LEVELS.min, LEVELS.max);
-  const shield = read(data, 'vitality', 'shield', 'value') === true;
 
   const sheet: CharacterSheet = {
     ...EMPTY_SHEET,
@@ -225,7 +213,7 @@ export function importLssJson(text: string): ImportedSheet {
       return PROFICIENCY_LEVELS.find((known) => known === stored) ?? 0;
     }),
     armor: readNumber(data, 'vitality', 'ac', 'value') ?? EMPTY_SHEET.armor,
-    shield,
+    shield: read(data, 'vitality', 'shield', 'value') === true,
     speed: readNumber(data, 'vitality', 'speed', 'value') ?? EMPTY_SHEET.speed,
     initiative: readNumber(data, 'vitality', 'initiative', 'value') ?? null,
     hitPoints: {
@@ -263,7 +251,7 @@ export function importLssJson(text: string): ImportedSheet {
   };
   return {
     sheet: CharacterSheetSchema.parse(sheet),
-    notes: shieldNotes(sheet.info.class, shield),
+    notes: [],
     portraitUrl: readText(data, 'avatar', 'webp') ?? readText(data, 'avatar', 'jpeg'),
   };
 }

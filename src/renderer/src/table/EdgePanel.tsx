@@ -1,11 +1,17 @@
-import type { PointerEvent, ReactElement, ReactNode } from 'react';
+import type { HTMLAttributes, PointerEvent, ReactElement, ReactNode } from 'react';
 
-interface EdgePanelProps {
+interface EdgePanelProps extends Pick<
+  HTMLAttributes<HTMLElement>,
+  'onDragEnter' | 'onDragLeave' | 'onDrop'
+> {
   readonly side: 'left' | 'right' | 'bottom';
   /** Shown on the small tab that marks where the panel hides. */
   readonly label: string;
   /** Keeps the panel open, for messages the user must not miss. */
   readonly pinned?: boolean;
+  /** The content brings its own tabs that mark the place, instead of the one with the label. */
+  readonly ownTabs?: boolean;
+  readonly onLeave?: () => void;
   readonly children: ReactNode;
 }
 
@@ -24,18 +30,33 @@ function releaseFocus({ currentTarget }: PointerEvent<HTMLElement>): void {
  * A panel that slides in when the mouse reaches the edge of the window. Opening is done in CSS: it
  * also stays open while a field inside is being edited or reached from the keyboard.
  */
-export function EdgePanel({ side, label, pinned = false, children }: EdgePanelProps): ReactElement {
+export function EdgePanel({
+  side,
+  label,
+  pinned = false,
+  ownTabs = false,
+  onLeave,
+  children,
+  ...dragHandlers
+}: EdgePanelProps): ReactElement {
   return (
     <aside
+      {...dragHandlers}
       className="edge"
       data-side={side}
       data-pinned={pinned}
+      data-own-tabs={ownTabs}
       aria-label={label}
-      onPointerLeave={releaseFocus}
+      onPointerLeave={(event) => {
+        releaseFocus(event);
+        onLeave?.();
+      }}
     >
-      <span className="edge-tab" aria-hidden="true">
-        {label}
-      </span>
+      {!ownTabs && (
+        <span className="edge-tab" aria-hidden="true">
+          {label}
+        </span>
+      )}
       <div className="edge-content">{children}</div>
     </aside>
   );

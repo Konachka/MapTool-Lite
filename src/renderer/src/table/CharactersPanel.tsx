@@ -168,7 +168,6 @@ export function CharactersPanel({
                     t={t}
                     className="quiet"
                     label={t('characters.delete', { name: sheet.name })}
-                    question={t('characters.deleteQuestion', { name: sheet.name })}
                     onConfirm={() => {
                       client.run({ type: 'character.delete', id });
                     }}

@@ -145,15 +145,19 @@ describe('campaign archive', () => {
   });
 
   test('a campaign arrives complete on another computer', async () => {
+    const letter = await addImage('#0000ff');
+    const shown = { shownTo: ['anna'], shownAt: 5 };
+    const handout = { id: 'letter', name: 'Письмо', imageId: letter, order: 1, ...shown };
+    const full: GameState = { ...state, handouts: { letter: handout } };
     const exported: number[] = [];
     const imported: number[] = [];
-    const source = { state, mapsDirectory: maps, imagesDirectory: images };
+    const source = { state: full, mapsDirectory: maps, imagesDirectory: images };
     await exportCampaign(source, archive, (fraction) => exported.push(fraction));
     const result = await importCampaign(archive, target, (fraction) => imported.push(fraction));
 
-    expect(result).toEqual(offline(state));
+    expect(result).toEqual(offline(full));
     expect((await readdir(target.imagesDirectory)).sort()).toEqual(
-      [`${portrait}.webp`, `${tokenImage}.webp`].sort(),
+      [portrait, tokenImage, letter].map((id) => `${id}.webp`).sort(),
     );
     const library = await listMaps(target.mapsDirectory);
     expect(library.map(({ id }) => id).sort()).toEqual([...mapIds].sort());
@@ -178,7 +182,12 @@ describe('campaign archive', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     await rm(join(images, `${portrait}.webp`));
     await rm(join(maps, mapIds[1] ?? ''), { recursive: true });
-    const campaign = { id: 'campaign-1', name: 'Рудники', activeSceneId: 'dungeon' };
+    const campaign = {
+      id: 'campaign-1',
+      name: 'Рудники',
+      activeSceneId: 'dungeon',
+      curtain: false,
+    };
     const broken = { ...state, campaign: { campaign } };
     await exportCampaign({ state: broken, mapsDirectory: maps, imagesDirectory: images }, archive);
 
@@ -334,7 +343,7 @@ describe('campaign archive', () => {
   });
 
   test('tells a newer version, another kind of file and a broken download apart', async () => {
-    const newer = JSON.stringify({ format: 'mtlite', version: 2 });
+    const newer = JSON.stringify({ format: 'mtlite', version: 99 });
     await writeZip(archive, { 'manifest.json': newer, 'music/theme.ogg': 'new in version 2' });
     await expect(importCampaign(archive, target)).rejects.toMatchObject({ reason: 'newerVersion' });
 

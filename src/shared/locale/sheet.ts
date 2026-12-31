@@ -117,8 +117,6 @@ export const sheetRu = {
   'sheet.speedField': 'Скорость, фт',
   'sheet.initiativeField': 'Инициатива (пусто — по Ловкости)',
   'sheet.hitDice': 'Кости хитов',
-  'sheet.abilityScore': 'Значение',
-  'sheet.abilityCheck': 'Проверка',
   'sheet.hitDice.die': 'Кость хитов',
   'sheet.hitDice.left': 'Осталось костей хитов',
   'sheet.hitDice.max': 'Всего костей хитов',
@@ -194,9 +192,6 @@ export const sheetRu = {
   'sheet.text.empty': 'Пусто',
   'sheet.text.emptyEditable': 'Нажмите, чтобы написать',
   'sheet.text.boldHint': 'Чтобы выделить жирным, поставьте звёздочки: **важное слово**',
-
-  'sheet.print.proficiency': 'Закрашенный кружок — владение, с ободком — двойное владение',
-  'sheet.print.bonus': 'Бонус',
 
   'sheet.edit': 'Изменить',
   'sheet.edit.item': 'Изменить: {name}',
@@ -326,8 +321,6 @@ export const sheetEn = {
   'sheet.speedField': 'Speed, ft',
   'sheet.initiativeField': 'Initiative (empty: from Dexterity)',
   'sheet.hitDice': 'Hit dice',
-  'sheet.abilityScore': 'Score',
-  'sheet.abilityCheck': 'Check',
   'sheet.hitDice.die': 'Hit die',
   'sheet.hitDice.left': 'Hit dice left',
   'sheet.hitDice.max': 'Hit dice in total',
@@ -403,9 +396,6 @@ export const sheetEn = {
   'sheet.text.empty': 'Empty',
   'sheet.text.emptyEditable': 'Click to write',
   'sheet.text.boldHint': 'For bold text, put asterisks around it: **important word**',
-
-  'sheet.print.proficiency': 'A filled dot means proficiency, a ringed one means expertise',
-  'sheet.print.bonus': 'Bonus',
 
   'sheet.edit': 'Edit',
   'sheet.edit.item': 'Edit: {name}',

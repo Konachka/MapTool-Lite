@@ -3,8 +3,8 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp, { type Sharp } from 'sharp';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { imagePath, saveImage } from '../../src/main/image-store';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { imagePath, saveHandoutImage, saveImage } from '../../src/main/image-store';
 
 const RED = { r: 255, g: 0, b: 0 };
 const plain = (width: number, height: number): Sharp =>
@@ -73,6 +73,33 @@ describe('image store', () => {
     const { data } = await image.raw().toBuffer({ resolveWithObject: true });
     expect(data[0]).toBeGreaterThan(240);
     expect(data.at(-1)).toBeGreaterThan(240);
+  });
+
+  test('a picture to show keeps enough detail to fill a screen', async () => {
+    const result = await saveHandoutImage(directory, await plain(3000, 1500).jpeg().toBuffer());
+    if (result.status !== 'stored') throw new Error(`Not stored: ${result.reason}`);
+    const image = sharp(await readFile(imagePath(directory, result.imageId)));
+    expect(await image.metadata()).toMatchObject({ format: 'webp', width: 2048, height: 1024 });
+  });
+
+  test('says why a picture to show was not stored', async () => {
+    expect(await saveHandoutImage(directory, Buffer.from('not an image'))).toEqual({
+      status: 'failed',
+      reason: 'unsupported',
+    });
+    expect(await saveHandoutImage(directory, new Uint8Array(10 * 1024 ** 2 + 1))).toEqual({
+      status: 'failed',
+      reason: 'tooLarge',
+    });
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const file = join(directory, 'file');
+    await writeFile(file, '');
+    expect(await saveHandoutImage(file, await plain(9, 9).png().toBuffer())).toEqual({
+      status: 'failed',
+      reason: 'unknown',
+    });
+    expect(report).toHaveBeenCalledOnce();
+    report.mockRestore();
   });
 
   test('a small picture is not enlarged', async () => {

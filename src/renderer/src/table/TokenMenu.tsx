@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
 import type { User } from '@shared/game/apply-command';
-import { tokenHitPoints, type GameState, type Token } from '@shared/game/state';
+import { activeBattle, tokenHitPoints, type GameState, type Token } from '@shared/game/state';
 import type { Point } from '@shared/geometry';
-import { CONDITIONS, type Condition } from '@shared/rules/conditions';
+import type { Condition } from '@shared/rules/conditions';
 import type { Translate } from '../App';
 import type { GameClient } from '../game/game-client';
+import { ConditionsMenu } from './ConditionsMenu';
+import { movesToGrid } from './grid-moves';
 import { HitPointsEditor } from './HitPointsEditor';
 
 interface TokenMenuProps {
@@ -20,6 +22,9 @@ interface TokenMenuProps {
   readonly onOpenSheet: () => void;
   readonly onProperties: () => void;
   readonly onDuplicate: () => void;
+  readonly onOpenCreature: () => void;
+  /** Turns the token into a creature of the library. */
+  readonly onKeepCreature: () => void;
 }
 
 const SCREEN_MARGIN = 8;
@@ -39,10 +44,13 @@ export function TokenMenu({
   onOpenSheet,
   onProperties,
   onDuplicate,
+  onOpenCreature,
+  onKeepCreature,
 }: TokenMenuProps): ReactElement | null {
   const ref = useRef<HTMLDivElement>(null);
   const isMaster = user.role === 'master';
   const canEdit = isMaster || token.ownerId === user.id;
+  const isFighting = activeBattle(state)?.entries.some(({ tokenId }) => tokenId === token.id);
   const hitPoints = tokenHitPoints(state, token);
 
   useLayoutEffect(() => {
@@ -77,6 +85,11 @@ export function TokenMenu({
       conditions: rest.length < token.conditions.length ? rest : [...token.conditions, condition],
     });
   };
+  const toggleGrid = (): void => {
+    const moves = token.offGrid ? movesToGrid(state, user, ids) : [];
+    update({ offGrid: !token.offGrid });
+    if (moves.length) client.run({ type: 'token.move', moves });
+  };
   const run = (action: () => void) => () => {
     action();
     onClose();
@@ -91,7 +104,9 @@ export function TokenMenu({
       tabIndex={-1}
       onKeyDown={(event) => {
         event.stopPropagation();
-        if (event.key === 'Escape') onClose();
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        onClose();
       }}
     >
       <strong className="token-menu-title">
@@ -106,20 +121,7 @@ export function TokenMenu({
           }}
         />
       )}
-      <div className="conditions" role="group" aria-label={t('sheet.conditions')}>
-        {CONDITIONS.map((condition) => (
-          <button
-            key={condition}
-            type="button"
-            aria-pressed={token.conditions.includes(condition)}
-            onClick={() => {
-              toggleCondition(condition);
-            }}
-          >
-            {t(`sheet.condition.${condition}`)}
-          </button>
-        ))}
-      </div>
+      <ConditionsMenu t={t} active={token.conditions} onToggle={toggleCondition} />
       <div className="menu-actions">
         {token.characterId && (
           <button type="button" onClick={run(onOpenSheet)}>
@@ -137,8 +139,41 @@ export function TokenMenu({
         >
           {t('token.rotate')}
         </button>
+        <button
+          type="button"
+          onClick={run(() => {
+            update({ flying: !token.flying });
+          })}
+        >
+          {t(token.flying ? 'token.land' : 'token.fly')}
+        </button>
+        <button type="button" onClick={run(toggleGrid)}>
+          {t(token.offGrid ? 'token.toGrid' : 'token.leaveGrid')}
+        </button>
         {isMaster && (
           <>
+            {token.creatureId ? (
+              <button type="button" onClick={run(onOpenCreature)}>
+                {t('creature.card')}
+              </button>
+            ) : (
+              !token.characterId && (
+                <button type="button" onClick={run(onKeepCreature)}>
+                  {t('creature.toLibrary')}
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              onClick={run(() => {
+                client.run({
+                  type: isFighting ? 'battle.leave' : 'battle.join',
+                  tokenIds: [...ids],
+                });
+              })}
+            >
+              {t(isFighting ? 'battle.leave' : 'battle.join')}
+            </button>
             <button
               type="button"
               onClick={run(() => {

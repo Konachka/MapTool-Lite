@@ -1,0 +1,65 @@
+.dice-skins {
+  display: grid;
+  gap: 1rem;
+}
+
+.dice-skins-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.dice-skins-tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.25rem;
+  padding: 0.5rem 0.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.dice-skins-tile canvas {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.dice-skins-custom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 1rem;
+}
+
+.dice-skins-fields {
+  display: grid;
+  align-content: center;
+  gap: 0.5rem;
+}
+
+.dice-skins-fields label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.dice-skins-fields label:has(:disabled) {
+  color: var(--ink-quiet);
+  opacity: 0.6;
+}
+
+.dice-skins-preview {
+  position: relative;
+  height: 11rem;
+  overflow: hidden;
+  background: var(--table);
+  border: 1px solid var(--table-line);
+  border-radius: 6px;
+}
+
+.dice-skins-preview canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}

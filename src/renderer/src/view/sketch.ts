@@ -1,11 +1,26 @@
 import { Container, Graphics, Text } from 'pixi.js';
+import type { AreaFigure } from '@shared/game/areas';
 import type { Point } from '@shared/geometry';
+import type { Grid } from '@shared/grid';
+import { drawArea } from './area-layer';
 
 /** What the user is drawing at the moment; not a part of the game. World coordinates. */
 export type Sketch =
   | { readonly kind: 'rectangle'; readonly from: Point; readonly to: Point }
-  | { readonly kind: 'line'; readonly from: Point; readonly to: Point }
+  | { readonly kind: 'path'; readonly points: readonly Point[] }
   | { readonly kind: 'brush'; readonly points: readonly Point[]; readonly radius: number }
+  | {
+      readonly kind: 'pen';
+      readonly points: readonly Point[];
+      readonly width: number;
+      readonly color: string;
+    }
+  | {
+      readonly kind: 'area';
+      readonly area: AreaFigure;
+      readonly grid: Grid;
+      readonly color: string;
+    }
   | { readonly kind: 'spot'; readonly at: Point; readonly radius: number };
 
 type Project = (point: Point) => Point;
@@ -33,13 +48,19 @@ const drawers: { readonly [TKind in Sketch['kind']]: Drawer<TKind> } = {
       .fill({ color: ACCENT, alpha: FILL_OPACITY })
       .stroke({ width: LINE_WIDTH, color: ACCENT });
   },
-  line: (graphics, sketch, project) => {
-    const [a, b] = [project(sketch.from), project(sketch.to)];
-    graphics
-      .moveTo(a.x, a.y)
-      .lineTo(b.x, b.y)
-      .stroke({ width: LINE_WIDTH + 1, color: ACCENT, cap: 'round' });
-    graphics.circle(a.x, a.y, DOT_RADIUS).circle(b.x, b.y, DOT_RADIUS).fill(ACCENT);
+  path: (graphics, sketch, project) => {
+    const points = sketch.points.map(project);
+    const [first, ...rest] = points;
+    if (!first) return;
+    graphics.moveTo(first.x, first.y);
+    rest.forEach(({ x, y }) => {
+      graphics.lineTo(x, y);
+    });
+    graphics.stroke({ width: LINE_WIDTH + 1, color: ACCENT, cap: 'round', join: 'round' });
+    points.forEach(({ x, y }) => {
+      graphics.circle(x, y, DOT_RADIUS);
+    });
+    graphics.fill(ACCENT);
   },
   brush: (graphics, { points, radius }, project, scale) => {
     const [first, ...rest] = points.map(project);
@@ -61,6 +82,21 @@ const drawers: { readonly [TKind in Sketch['kind']]: Drawer<TKind> } = {
       cap: 'round',
       join: 'round',
     });
+  },
+  pen: (graphics, { points, width, color }, project, scale) => {
+    const [first, ...rest] = points.map(project);
+    if (!first) return;
+    // A press without a movement leaves a dot.
+    graphics.circle(first.x, first.y, (width * scale) / 2).fill(color);
+    if (!rest.length) return;
+    graphics.moveTo(first.x, first.y);
+    rest.forEach(({ x, y }) => {
+      graphics.lineTo(x, y);
+    });
+    graphics.stroke({ width: width * scale, color, cap: 'round', join: 'round' });
+  },
+  area: (graphics, { area, grid, color }, project) => {
+    drawArea(graphics, { area, grid, color, project, lineWidth: LINE_WIDTH });
   },
   spot: (graphics, { at, radius }, project, scale) => {
     const { x, y } = project(at);

@@ -289,11 +289,23 @@ function adaptState(state: GameState, images: ReadonlySet<string>): GameState {
   return {
     ...state,
     tokens: mapTable(state.tokens, (token) => ({ ...token, imageId: known(token.imageId) })),
+    creatures: mapTable(state.creatures, (creature) => ({
+      ...creature,
+      imageId: known(creature.imageId),
+    })),
     characters: mapTable(state.characters, (character) => ({
       ...character,
       portraitId: known(character.portraitId),
     })),
-    players: mapTable(state.players, (player) => ({ ...player, online: false })),
+    // Unlike a token, one of these is nothing without its picture.
+    handouts: Object.fromEntries(
+      Object.entries(state.handouts).filter(([, { imageId }]) => images.has(imageId)),
+    ),
+    players: mapTable(state.players, (player) => ({
+      ...player,
+      online: false,
+      loadedSceneId: null,
+    })),
   };
 }
 

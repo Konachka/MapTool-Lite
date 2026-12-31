@@ -6,12 +6,17 @@ export const commonRu = {
   'common.close': 'Закрыть',
   'common.delete': 'Удалить',
   'common.done': 'Готово',
+  'common.sure': 'Уверены?',
+  'common.yes': 'Да',
+  'common.no': 'Нет',
   'common.loading': 'Загружаем…',
 
   'start.create.title': 'Играть Мастером',
   'start.create.hint': 'Создать кампанию или продолжить сохранённую',
   'start.join.title': 'Подключиться',
   'start.join.hint': 'Вы игрок: войти по адресу и коду Мастера',
+  'start.creatures.title': 'Библиотека существ',
+  'start.creatures.hint': 'Ваши монстры и другие существа, общие для всех кампаний',
   'settings.language': 'Язык',
   'settings.saveFailed': 'Не удалось сохранить настройку. Она вернётся при следующем запуске.',
 
@@ -40,6 +45,9 @@ export const commonRu = {
   'join.hint':
     'Адрес и код показывает Мастер: «Инструменты» → «Игроки». Radmin VPN должен быть включён у обоих, и вы должны быть в одной его сети.',
   'join.connect': 'Подключиться',
+  'join.recent': 'Недавние игры',
+  'join.forget': 'Убрать из списка: {name}',
+  'join.nameFirst': 'Сначала введите своё имя.',
   'join.badAddress': 'Проверьте адрес: он выглядит как 26.12.34.56',
   'connection.connecting': 'Подключаемся…',
   'connection.waiting': 'Мастер получил запрос. Ждём, пока он вас впустит…',
@@ -48,7 +56,8 @@ export const commonRu = {
   'connection.unreachable':
     'Мастер не отвечает. Проверьте, что игра у него открыта, Radmin VPN включён у обоих, а брандмауэр Windows разрешает MapTool Lite.',
   'connection.wrongCode': 'Код не подошёл. Уточните его у Мастера.',
-  'connection.version': 'У вас с Мастером разные версии программы. Установите одинаковые.',
+  'connection.version':
+    'У вас с Мастером разные версии программы. Обновите ту, что старше: кнопка есть в главном меню.',
   'connection.full': 'За столом нет свободных мест: в игре уже 8 игроков.',
   'connection.removed': 'Мастер не впустил вас или убрал из игры.',
   'connection.replaced': 'Вы вошли в эту игру из другого окна.',
@@ -63,12 +72,17 @@ export const commonEn = {
   'common.close': 'Close',
   'common.delete': 'Delete',
   'common.done': 'Done',
+  'common.sure': 'Are you sure?',
+  'common.yes': 'Yes',
+  'common.no': 'No',
   'common.loading': 'Loading…',
 
   'start.create.title': 'Play as Game Master',
   'start.create.hint': 'Create a campaign or continue a saved one',
   'start.join.title': 'Join a game',
   'start.join.hint': "You are a player: connect with the Game Master's address and code",
+  'start.creatures.title': 'Creature library',
+  'start.creatures.hint': 'Your monsters and other creatures, shared by all campaigns',
   'settings.language': 'Language',
   'settings.saveFailed': 'Could not save the setting. It will revert at the next launch.',
 
@@ -98,6 +112,9 @@ export const commonEn = {
   'join.hint':
     'The Game Master finds both under “Tools” → “Players”. Radmin VPN must be on for both of you, in the same network.',
   'join.connect': 'Join',
+  'join.recent': 'Recent games',
+  'join.forget': 'Remove from the list: {name}',
+  'join.nameFirst': 'Enter your name first.',
   'join.badAddress': 'Check the address: it looks like 26.12.34.56',
   'connection.connecting': 'Connecting…',
   'connection.waiting': 'The Game Master has your request. Waiting to be let in…',
@@ -106,7 +123,8 @@ export const commonEn = {
   'connection.unreachable':
     'The Game Master does not answer. Check that the game is open, Radmin VPN is on for both of you, and Windows Firewall allows MapTool Lite.',
   'connection.wrongCode': 'The code is wrong. Ask the Game Master for it.',
-  'connection.version': 'You and the Game Master have different versions. Install the same one.',
+  'connection.version':
+    'You and the Game Master have different versions. Update the older one from the main menu.',
   'connection.full': 'The table is full: 8 players are already in the game.',
   'connection.removed': 'The Game Master did not let you in or removed you.',
   'connection.replaced': 'You joined this game from another window.',

@@ -33,10 +33,13 @@ export const newToken = (id: string, fields: Partial<Token> = {}): NewToken => (
   rotation: 0,
   ownerId: null,
   characterId: null,
+  creatureId: null,
   hitPoints: { current: 7, max: 7, temporary: 0 },
   conditions: [],
   hidden: false,
   locked: false,
+  offGrid: false,
+  flying: false,
   notes: 'секрет',
   ...fields,
 });
@@ -65,7 +68,7 @@ const withPlayers = (state: GameState): GameState => ({
   players: Object.fromEntries(
     [ANNA, BORIS].map(({ id, name }) => [
       id,
-      { id, name, color: '#446688', accepted: true, online: true },
+      { id, name, color: '#446688', accepted: true, online: true, loadedSceneId: null },
     ]),
   ),
 });
