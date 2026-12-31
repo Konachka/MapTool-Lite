@@ -184,14 +184,12 @@ test('monsters from the library fight a player in turns', async () => {
       const menu = master.locator('.token-menu');
       await expect(menu).toBeVisible();
       await master.screenshot({ path: 'test-results/b-menu.png' });
-      const parts = await menu
-        .locator('.looks-hit-points > :is(button, input)')
-        .evaluateAll((elements) =>
-          elements.map((element) => {
-            const { top, width, height } = element.getBoundingClientRect();
-            return { top, width, height };
-          }),
-        );
+      const parts = await menu.locator('.hit-points > :is(button, input)').evaluateAll((elements) =>
+        elements.map((element) => {
+          const { top, width, height } = element.getBoundingClientRect();
+          return { top, width, height };
+        }),
+      );
       const [damage, amount, heal] = parts;
       expect(damage).toEqual(heal);
       expect(amount).toMatchObject({ top: damage?.top, height: damage?.height });

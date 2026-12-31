@@ -232,20 +232,6 @@ button.danger-text {
   min-width: 0;
 }
 
-.confirm {
-  flex: 1;
-  display: grid;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 1px solid var(--danger);
-  border-radius: 6px;
-}
-
-.confirm p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 /* `clip` rather than `hidden`: focusing a field in a hidden panel must not scroll the map away. */
 .table {
   position: relative;
@@ -1088,11 +1074,6 @@ button.danger-text {
 .creature-library[open] {
   display: flex;
   flex-direction: column;
-}
-
-.creature-library > .confirm {
-  flex: none;
-  margin-bottom: 0.75rem;
 }
 
 .creature-columns {

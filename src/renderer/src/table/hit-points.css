@@ -1,0 +1,47 @@
+.hit-points {
+  display: grid;
+  grid-template-columns: 1fr 3.5rem 1fr;
+  gap: 0.5rem 0.375rem;
+}
+
+.hit-points-value {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.hit-points :is(button, input) {
+  width: 100%;
+  height: 2.25rem;
+  padding: 0 0.25rem;
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+/* Without the arrows, which push the number off the middle. */
+.hit-points input {
+  appearance: textfield;
+}
+
+.hit-points input::-webkit-inner-spin-button {
+  display: none;
+}
+
+.damage {
+  --tone: var(--danger);
+}
+
+.heal {
+  --tone: var(--healing);
+}
+
+.hit-points button {
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+  border-color: color-mix(in srgb, var(--tone) 65%, transparent);
+}
+
+.hit-points button:enabled:hover {
+  background: color-mix(in srgb, var(--tone) 45%, transparent);
+  border-color: var(--tone);
+}

@@ -28,7 +28,7 @@ const isTyping = (target: EventTarget | null): target is HTMLElement =>
 
 /** Keys belong to whatever is being typed into or lies on top of the table. */
 const isElsewhere = ({ target }: KeyboardEvent): boolean =>
-  isTyping(target) || document.querySelector('dialog[open]') !== null;
+  isTyping(target) || document.querySelector('dialog[open], :popover-open') !== null;
 
 export function useShortcuts(options: ShortcutsOptions): void {
   useEffect(() => {

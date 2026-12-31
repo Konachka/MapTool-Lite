@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Translate } from './App';
-import './looks-confirm.css';
+import './confirm.css';
 
 interface ConfirmButtonProps {
   readonly t: Translate;
@@ -56,7 +56,7 @@ export function ConfirmButton({
         ref={popover}
         id={id}
         popover="auto"
-        className="looks-confirm"
+        className="confirm"
         data-brief={!question}
         role="alertdialog"
         aria-label={question ?? label}
@@ -78,7 +78,7 @@ export function ConfirmButton({
         {asking && (
           <>
             <p>{question ?? t('common.sure')}</p>
-            <div className="looks-confirm-answers">
+            <div className="confirm-answers">
               <button
                 type="button"
                 className="danger"

@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { changeHitPoints, type HitPoints } from '@shared/rules/character';
 import type { Translate } from '../App';
-import './looks-hit-points.css';
+import './hit-points.css';
 
 interface HitPointsEditorProps {
   readonly t: Translate;
@@ -19,8 +19,8 @@ export function HitPointsEditor({ t, hitPoints, onChange }: HitPointsEditorProps
   };
   const temporary = hitPoints.temporary ? ` +${hitPoints.temporary}` : '';
   return (
-    <div className="looks-hit-points">
-      <div className="looks-hit-points-value">
+    <div className="hit-points">
+      <div className="hit-points-value">
         <span className="hint">{t('sheet.hitPoints')}</span>
         <strong>
           {hitPoints.current}
@@ -29,7 +29,7 @@ export function HitPointsEditor({ t, hitPoints, onChange }: HitPointsEditorProps
       </div>
       <button
         type="button"
-        className="looks-damage"
+        className="damage"
         disabled={!value}
         onClick={() => {
           apply(-value);
@@ -52,7 +52,7 @@ export function HitPointsEditor({ t, hitPoints, onChange }: HitPointsEditorProps
       />
       <button
         type="button"
-        className="looks-heal"
+        className="heal"
         disabled={!value}
         onClick={() => {
           apply(value);
